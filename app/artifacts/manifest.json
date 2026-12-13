@@ -1,0 +1,56 @@
+{
+  "model_name": "paysim-fraud-xgboost-champion",
+  "model_version": "1.0.0-local-parity",
+  "model_file": "XGBoost.ubj",
+  "format": "XGBoost native UBJ",
+  "model_sha256": "44a20bc0e2abbd276ae94790db404248d2ab2c5d01025b00b2e4f935b6f220e4",
+  "model_input_dtype": "float32",
+  "feature_names": [
+    "step",
+    "amount",
+    "oldbalanceOrg",
+    "oldbalanceDest",
+    "amount_to_oldbalanceOrg",
+    "orig_balance_zero",
+    "orig_balance_emptied",
+    "dest_is_merchant",
+    "type_CASH_IN",
+    "type_CASH_OUT",
+    "type_DEBIT",
+    "type_PAYMENT",
+    "type_TRANSFER",
+    "type_UNKNOWN"
+  ],
+  "feature_dtypes": {
+    "base_features": "float64 before serving conversion",
+    "model_matrix": "float32",
+    "indicator_features": "uint8 before serving conversion"
+  },
+  "configured_estimators": 148,
+  "stored_rounds": 44,
+  "best_iteration": 23,
+  "effective_rounds": 24,
+  "objective": "binary:logistic",
+  "threshold": 0.5,
+  "runtime_dependencies": {
+    "python": "3.14.5",
+    "xgboost": "3.4.1",
+    "numpy": "2.5.3",
+    "pandas": "3.0.6",
+    "scikit-learn": "1.8.0"
+  },
+  "provenance": {
+    "source_project": "fraud-detection-ml-monitoring",
+    "source_model_path": "models/XGBoost.ubj",
+    "source_feature_hash": "73badebaa186e2fc323fd6c46de784b5002c380dca7ac360a70f7a9a32c0f28a",
+    "mlflow_local_run_id": "1d353308f1e3427094a221667f3da9de",
+    "mlflow_remote_run_id": "2adae7bc49f14c12a24fb18c2c87b60a",
+    "remote_release_status": "pending independent verification"
+  },
+  "historical_metrics": {
+    "production_pr_auc": 0.99988177,
+    "production_roc_auc": 0.999999026,
+    "production_precision_at_0_5": 1.0,
+    "production_recall_at_0_5": 0.996520343
+  }
+}

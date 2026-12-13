@@ -1,0 +1,150 @@
+name: test-and-build
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.14.5"
+  UV_VERSION: "0.11.16"
+  IMAGE_NAME: ghcr.io/${{ github.repository_owner }}/fraud-detection-mlops
+  CHAMPION_SHA256: 44a20bc0e2abbd276ae94790db404248d2ab2c5d01025b00b2e4f935b6f220e4
+
+jobs:
+  validate:
+    name: Validate source and Linux image
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+
+      - name: Install frozen development environment
+        run: uv sync --frozen --all-groups
+
+      - name: Check formatting and lint
+        run: |
+          uv run ruff format --check app tests .github/scripts
+          uv run ruff check app tests .github/scripts
+
+      - name: Run Python tests
+        run: uv run pytest -q
+
+      - name: Verify champion integrity
+        run: |
+          test "$(sha256sum app/artifacts/XGBoost.ubj | awk '{print $1}')" = "$CHAMPION_SHA256"
+          uv run python -c "from app.fraud.predictor import EFFECTIVE_ROUNDS, THRESHOLD; assert EFFECTIVE_ROUNDS == 24 and THRESHOLD == 0.5"
+
+      - name: Build and test the Linux amd64 image
+        run: docker build --platform linux/amd64 --target test --tag fraud-detection-mlops:test .
+
+      - name: Build the runtime image
+        run: docker build --platform linux/amd64 --target runtime --tag fraud-detection-mlops:ci .
+
+      - name: Start runtime image
+        run: docker run --detach --name fraud-api-ci --publish 127.0.0.1:8000:8000 fraud-detection-mlops:ci
+
+      - name: Wait for readiness
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent --show-error http://127.0.0.1:8000/ready; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Container did not become ready" >&2
+          exit 1
+
+      - name: Exercise HTTP endpoints and parity
+        run: |
+          API_BASE_URL=http://127.0.0.1:8000 uv run python .github/scripts/validate_api_parity.py
+          curl --fail --silent --show-error http://127.0.0.1:8000/health
+          curl --fail --silent --show-error http://127.0.0.1:8000/metrics | grep -q 'fraud_api_http_requests_total'
+          test "$(docker exec fraud-api-ci sha256sum /app/app/artifacts/XGBoost.ubj | awk '{print $1}')" = "$CHAMPION_SHA256"
+          ! docker logs fraud-api-ci 2>&1 | grep -q 'SENSITIVE-CI-SENTINEL'
+
+      - name: Clean up runtime image
+        if: always()
+        run: docker rm --force fraud-api-ci || true
+
+  publish:
+    name: Publish validated image to GHCR
+    needs: validate
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/metadata-action@v5
+        id: metadata
+        with:
+          images: ${{ env.IMAGE_NAME }}
+          tags: |
+            type=sha,format=long,prefix=sha-
+            type=ref,event=tag
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ github.sha }}
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        id: push
+        with:
+          context: .
+          target: runtime
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.metadata.outputs.tags }}
+          labels: ${{ steps.metadata.outputs.labels }}
+
+      - name: Make the package public
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE_NAME: fraud-detection-mlops
+        run: |
+          owner_type=$(gh api "repos/${GITHUB_REPOSITORY}" --jq '.owner.type')
+          if [ "$owner_type" = "Organization" ]; then
+            gh api --method PATCH "orgs/${GITHUB_REPOSITORY_OWNER}/packages/container/${PACKAGE_NAME}" -f visibility=public
+          else
+            gh api --method PATCH "user/packages/container/${PACKAGE_NAME}" -f visibility=public
+          fi
+
+      - name: Verify anonymous pull and published runtime
+        env:
+          PUBLISHED_DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          docker logout ghcr.io
+          docker pull "${IMAGE_NAME}@${PUBLISHED_DIGEST}"
+          docker run --detach --name fraud-api-published --publish 127.0.0.1:8000:8000 "${IMAGE_NAME}@${PUBLISHED_DIGEST}"
+          trap 'docker rm --force fraud-api-published || true' EXIT
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent --show-error http://127.0.0.1:8000/ready; then
+              break
+            fi
+            sleep 1
+          done
+          API_BASE_URL=http://127.0.0.1:8000 python .github/scripts/validate_api_parity.py
+          test "$(docker exec fraud-api-published sha256sum /app/app/artifacts/XGBoost.ubj | awk '{print $1}')" = "$CHAMPION_SHA256"

@@ -1,0 +1,42 @@
+# Matriz de trazabilidad académica
+
+Requisitos consolidados del PDF oficial (P, páginas según el visor), de la actualización local `requisitos del proyecto.txt` (T) y de la solicitud de Fase 0 (S). Todos los controles de entrega están pendientes de ejecución. El run y las métricas del módulo anterior son evidencia histórica reutilizable y requieren validación de acceso.
+
+| ID | Origen | Requisito obligatorio | Evidencia de aceptación | Fase |
+|---|---|---|---|---:|
+| R01 | P1–3, T3 | Repo público, historia, versión 1.0.0, estructura profesional, workflow, fuentes modulares y configuración de infraestructura | URL GitHub, tag/release y árbol del commit final; configuración de despliegue versionada sin secretos | 1, 4, 7 |
+| R02 | P1–3, T3–4 | Problema de clasificación supervisada y diccionario raw/derivado, mejor modelo, stack, flujos, métricas y conclusiones | README con arquitectura, instrucciones reproducibles, curls y resultados con su procedencia | 2, 7 |
+| R03 | P1, T3 | Champion en `app/`; PDF especifica `.pkl`. Script de entrenamiento e inferencia y archivo de referencia en esquema docente | Aceptación docente del UBJ con hash, CLI entrenable bajo opt-in, CLI de scoring con paridad, baseline versionado y decisión de formato/ubicación | 1, 2, 6 |
+| R04 | P3, T2 | PaySim y corte de referencia/producción 400/401 | Manifiesto, prueba de corte y reporte con origen de cada ventana | 1, 6 |
+| R05 | T3–4 | Dependencias aisladas y versionadas | Python fijado, `uv.lock`, `requirements.txt` exportado, sincronización congelada validada en entorno limpio | 1, 4 |
+| R06 | P1, T4 | GitHub Actions, Ruff, Pytest y bloqueo automático | Ejecución verde y ejecución negativa controlada sin publicación/deploy, checks requeridos de rama | 4 |
+| R07 | T3–4 | Imagen Docker con API, modelo y dependencias; publicación automática en registry público | Dockerfile, job de integración, digest y pull anónimo reproducible | 3, 4 |
+| R08 | P1, T4 | Cloud con CD tras controles y HTTPS pública con POST JSON en tiempo real | Run CI/CD con digest, despliegue exitoso, respuesta remota de smoke y URL activa para el docente | 5 |
+| R09 | P2, T4 | `/metrics` y `/monitor`, Prometheus 9090 y Grafana 3000, solicitudes, latencia, CPU y RAM | Scrape HTTPS autenticado del target Cloud, dashboards y tráfico real de prueba con marcas de tiempo | 6 |
+| R10 | P2, T4 | Data Drift Evidently AI | Reporte HTML generado con baseline y ventana identificados, captura y distinción replay/live | 6 |
+| R11 | P2, T4 | Experimentos y artifacts MLflow con modelo trazable | Links accesibles al experimento y al run, tabla local/remoto, manifiesto y verificación de hash | 1, 7 |
+| R12 | T4, S | Model Card con uso, límites, equidad donde sea evaluable y reproducibilidad | Model Card con limitaciones del simulador, explicación de ausencia de grupos aptos y linaje | 7 |
+| R13 | P3, T5 | Classroom y envío de repo/servicio al docente, evidencia real en README y congelación final | Registro de entrega, URLs públicas, capturas CI/Grafana/Evidently, release final y SHA de referencia | 7 |
+
+## Consultas al docente
+
+- Fecha y cierre. El PDF indica sábado 12 de diciembre de 2026 y dos semanas. El TXT indica viernes 12, 11:59 p. m. y dos semanas y media. El calendario confirma viernes 11 y sábado 12. La meta interna es viernes 11 de diciembre de 2026, Lima. Confirmar hora, timezone, canal, congelación y criterio respecto al último commit del día 12. Preparar Classroom más correo o WhatsApp para cumplir ambas fuentes.
+- Formato. Confirmar `app/artifacts/XGBoost.ubj` frente al literal `app/*.pkl`. El TXT ilustra `baseline.pkl`; confirmar un baseline comprimido con esquema y manifiesto. Si se exige pickle, escalar antes de elegir un empaquetado adicional. El UBJ y su umbral son los de referencia.
+- Evidencia de monitoreo. Confirmar si Grafana y Prometheus en Compose pueden observar la API Cloud durante la evaluación y si el replay Evidently con tráfico sintético identificado satisface la demostración. Si se requiere disponibilidad continua o monitoreo duradero en Cloud, presupuestar alojamiento separado.
+
+## Mejoras profesionales propuestas
+
+`/health`, `/ready`, API stateless, digest y rollback, logs estructurados, controles de acceso, límites de abuso, política de datos y prueba con modelo independiente. El grado de portabilidad se probará en Fase 8. Jenkins, Kubernetes y múltiples proveedores son ejemplos o extensiones fuera del mínimo. El reto de equidad se documentará con evidencia del dataset.
+
+## Avance verificado en Fases 1 y 2
+
+| Requisito | Estado | Evidencia local |
+|---|---|---|
+| R01 | Parcial | Estructura modular inicial con `app/core`, `app/fraud`, artifacts, tests y documentación. Sin repositorio remoto, workflow ni release. |
+| R03 | Parcial | Champion UBJ copiado con SHA-256 verificado, manifiesto portable, predictor y CLI de entrenamiento protegido. La aceptación docente de UBJ frente a `.pkl` sigue pendiente. |
+| R05 | Parcial | Python 3.14.5, `pyproject.toml`, `uv.lock`, `requirements.txt`, `.venv` y sincronización congelada local. La resolución también se instaló y ejecutó en Linux amd64 durante la Fase 3. |
+| R07 | Parcial | Dockerfile Linux amd64 multietapa, usuario no root, healthcheck y 26 pruebas dentro del contenedor. Falta publicación automática a un registry público. |
+| R11 | Parcial | Manifiesto enlaza IDs MLflow local y remoto de la auditoría. No se modificó tracking ni se revalidó la disponibilidad remota. |
+| R02 | Parcial | README con problema, flujo, contrato, comandos, ejemplo HTTP y resultados locales y Docker verificables. Conclusiones finales y evidencia publicada siguen pendientes. |
+| R09 | Parcial | API local expone `/metrics` con solicitudes, latencias, inferencia, clases y errores. Faltan `/monitor`, Prometheus, Grafana y evidencia Cloud. |
+| R04, R06–R08, R10, R12–R13 | Pendiente | Corresponden a fases posteriores. |

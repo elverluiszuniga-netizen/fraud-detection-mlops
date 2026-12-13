@@ -1,0 +1,208 @@
+{
+  "raw_rows": [
+    {
+      "step": 1,
+      "amount": 0.0,
+      "oldbalanceOrg": 0.0,
+      "oldbalanceDest": 0.0,
+      "nameDest": "M1",
+      "type": "CASH_IN"
+    },
+    {
+      "step": 2,
+      "amount": 100.0,
+      "oldbalanceOrg": 100.01,
+      "oldbalanceDest": 1.0,
+      "nameDest": "C2",
+      "type": "CASH_OUT"
+    },
+    {
+      "step": 3,
+      "amount": 100.0,
+      "oldbalanceOrg": 100.0,
+      "oldbalanceDest": 2.0,
+      "nameDest": "M3",
+      "type": "DEBIT"
+    },
+    {
+      "step": 4,
+      "amount": 100.0,
+      "oldbalanceOrg": 99.99,
+      "oldbalanceDest": 3.0,
+      "nameDest": "C4",
+      "type": "PAYMENT"
+    },
+    {
+      "step": 5,
+      "amount": 200000.0,
+      "oldbalanceOrg": 200000.0,
+      "oldbalanceDest": 4.0,
+      "nameDest": "C5",
+      "type": "TRANSFER"
+    },
+    {
+      "step": 6,
+      "amount": 42.0,
+      "oldbalanceOrg": 84.0,
+      "oldbalanceDest": 5.0,
+      "nameDest": null,
+      "type": "OTHER"
+    },
+    {
+      "step": 7,
+      "amount": 1e+30,
+      "oldbalanceOrg": 2e+30,
+      "oldbalanceDest": 1e+30,
+      "nameDest": "M7",
+      "type": null
+    }
+  ],
+  "feature_names": [
+    "step",
+    "amount",
+    "oldbalanceOrg",
+    "oldbalanceDest",
+    "amount_to_oldbalanceOrg",
+    "orig_balance_zero",
+    "orig_balance_emptied",
+    "dest_is_merchant",
+    "type_CASH_IN",
+    "type_CASH_OUT",
+    "type_DEBIT",
+    "type_PAYMENT",
+    "type_TRANSFER",
+    "type_UNKNOWN"
+  ],
+  "features": [
+    {
+      "step": 1.0,
+      "amount": 0.0,
+      "oldbalanceOrg": 0.0,
+      "oldbalanceDest": 0.0,
+      "amount_to_oldbalanceOrg": 0.0,
+      "orig_balance_zero": 1,
+      "orig_balance_emptied": 0,
+      "dest_is_merchant": 1,
+      "type_CASH_IN": 1,
+      "type_CASH_OUT": 0,
+      "type_DEBIT": 0,
+      "type_PAYMENT": 0,
+      "type_TRANSFER": 0,
+      "type_UNKNOWN": 0
+    },
+    {
+      "step": 2.0,
+      "amount": 100.0,
+      "oldbalanceOrg": 100.01,
+      "oldbalanceDest": 1.0,
+      "amount_to_oldbalanceOrg": 0.9999000099990001,
+      "orig_balance_zero": 0,
+      "orig_balance_emptied": 0,
+      "dest_is_merchant": 0,
+      "type_CASH_IN": 0,
+      "type_CASH_OUT": 1,
+      "type_DEBIT": 0,
+      "type_PAYMENT": 0,
+      "type_TRANSFER": 0,
+      "type_UNKNOWN": 0
+    },
+    {
+      "step": 3.0,
+      "amount": 100.0,
+      "oldbalanceOrg": 100.0,
+      "oldbalanceDest": 2.0,
+      "amount_to_oldbalanceOrg": 1.0,
+      "orig_balance_zero": 0,
+      "orig_balance_emptied": 1,
+      "dest_is_merchant": 1,
+      "type_CASH_IN": 0,
+      "type_CASH_OUT": 0,
+      "type_DEBIT": 1,
+      "type_PAYMENT": 0,
+      "type_TRANSFER": 0,
+      "type_UNKNOWN": 0
+    },
+    {
+      "step": 4.0,
+      "amount": 100.0,
+      "oldbalanceOrg": 99.99,
+      "oldbalanceDest": 3.0,
+      "amount_to_oldbalanceOrg": 1.0001000100010002,
+      "orig_balance_zero": 0,
+      "orig_balance_emptied": 0,
+      "dest_is_merchant": 0,
+      "type_CASH_IN": 0,
+      "type_CASH_OUT": 0,
+      "type_DEBIT": 0,
+      "type_PAYMENT": 1,
+      "type_TRANSFER": 0,
+      "type_UNKNOWN": 0
+    },
+    {
+      "step": 5.0,
+      "amount": 200000.0,
+      "oldbalanceOrg": 200000.0,
+      "oldbalanceDest": 4.0,
+      "amount_to_oldbalanceOrg": 1.0,
+      "orig_balance_zero": 0,
+      "orig_balance_emptied": 1,
+      "dest_is_merchant": 0,
+      "type_CASH_IN": 0,
+      "type_CASH_OUT": 0,
+      "type_DEBIT": 0,
+      "type_PAYMENT": 0,
+      "type_TRANSFER": 1,
+      "type_UNKNOWN": 0
+    },
+    {
+      "step": 6.0,
+      "amount": 42.0,
+      "oldbalanceOrg": 84.0,
+      "oldbalanceDest": 5.0,
+      "amount_to_oldbalanceOrg": 0.5,
+      "orig_balance_zero": 0,
+      "orig_balance_emptied": 0,
+      "dest_is_merchant": 0,
+      "type_CASH_IN": 0,
+      "type_CASH_OUT": 0,
+      "type_DEBIT": 0,
+      "type_PAYMENT": 0,
+      "type_TRANSFER": 0,
+      "type_UNKNOWN": 1
+    },
+    {
+      "step": 7.0,
+      "amount": 1e+30,
+      "oldbalanceOrg": 2e+30,
+      "oldbalanceDest": 1e+30,
+      "amount_to_oldbalanceOrg": 0.5,
+      "orig_balance_zero": 0,
+      "orig_balance_emptied": 0,
+      "dest_is_merchant": 1,
+      "type_CASH_IN": 0,
+      "type_CASH_OUT": 0,
+      "type_DEBIT": 0,
+      "type_PAYMENT": 0,
+      "type_TRANSFER": 0,
+      "type_UNKNOWN": 1
+    }
+  ],
+  "scores": [
+    0.0036018947139382362,
+    0.07567732781171799,
+    0.8653804063796997,
+    0.005436920560896397,
+    0.9781779050827026,
+    0.003595226677134633,
+    0.6618319749832153
+  ],
+  "predictions": [
+    0,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1
+  ]
+}

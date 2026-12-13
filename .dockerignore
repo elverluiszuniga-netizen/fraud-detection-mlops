@@ -1,0 +1,34 @@
+# Version control and local environments
+.git
+.venv/
+.uv-cache/
+.pytest_cache/
+.ruff_cache/
+__pycache__/
+*.py[cod]
+
+# Local transient files and test output
+tmp/
+.coverage
+htmlcov/
+
+# Secrets and machine-specific configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.secret
+
+# Data, notebooks, and development-only material
+data/
+datasets/
+notebooks/
+*.ipynb
+
+# Editor and operating-system metadata
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

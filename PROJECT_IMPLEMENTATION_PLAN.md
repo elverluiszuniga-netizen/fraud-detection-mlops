@@ -37,12 +37,17 @@ atestación, escaneo Trivy, VEX verificable, excepciones individuales con
 expiración y monitoreo semanal. La cadena pública vulnerable anterior fue
 retirada tras auditoría y autorización explícita.
 
-La Fase 5 no ha comenzado. Su propuesta se documenta en
-`docs/proposals/phase_5_cloud_deployment.md`: decidir proveedor/cuenta/región,
-presupuesto máximo y control de ingreso; crear identidad OIDC de mínimo
-privilegio; desplegar un digest atestado sin tráfico; ejecutar smoke/paridad;
-promover gradualmente; medir coste/arranque y ensayar rollback. Ningún recurso,
-contrato ni facturación cloud se inicia sin autorización humana.
+La Fase 5 está en preparación (40 %), no en despliegue. Su diseño Azure prioriza
+Container Apps Consumption y se documenta en `PHASE_5_AZURE_DESIGN.md` y
+`docs/proposals/phase_5_cloud_deployment.md`. La suscripción Students activa,
+rol Owner, regiones candidatas y proveedores se revisaron en sólo lectura;
+`Microsoft.App` y `Microsoft.ManagedIdentity` permanecen sin registrar. Tras
+autorización: confirmar límite de gasto/capacidad, crear presupuesto, registrar
+sólo los proveedores necesarios, crear identidad OIDC de mínimo privilegio,
+desplegar digest atestado sin tráfico,
+ejecutar smoke/paridad, promover gradualmente, medir coste/arranque y ensayar
+rollback. Ningún recurso, contrato ni facturación cloud se inicia sin
+autorización humana.
 
 ## Acompañamiento didáctico
 

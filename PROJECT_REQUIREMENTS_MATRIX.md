@@ -54,5 +54,5 @@ por Fase 4. La evidencia remota está en la ejecución verde
 | R05 | Cumplido para Fase 4 | Python 3.14.5, `uv.lock`, sync congelado y pruebas tanto locales como Linux amd64. |
 | R06 | Cumplido para Fase 4 | Ruff, 32 pruebas, hash, gate Trivy/VEX/inventario, artefactos 35 días y escaneo semanal. |
 | R07 | Cumplido | Imagen Linux amd64 publicada en GHCR por digest, SBOM, atestación, pull anónimo y ejecución funcional/paridad posteriores a la auditoría. |
-| R08 | Pendiente | Requiere autorización de Fase 5, cuenta cloud, presupuesto y despliegue HTTPS externo. |
+| R08 | Preparación validada; ejecución pendiente | Azure for Students activa y Owner verificados en lectura; Bicep compilado. `Microsoft.App` sigue sin registrar, y aún se requieren región/capacidad, presupuesto, autorización de Fase 5 y despliegue HTTPS externo. |
 | R09–R13 | Pendiente | Permanecen fuera del alcance de Fase 4. |

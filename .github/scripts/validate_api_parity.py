@@ -15,13 +15,17 @@ def request_json(
     path: str,
     body: dict[str, object] | None = None,
     decode_json: bool = True,
+    headers: dict[str, str] | None = None,
 ) -> tuple[int, object]:
     """Call one endpoint and return its status plus an optional decoded JSON body."""
     request_body = None if body is None else json.dumps(body).encode("utf-8")
+    request_headers = {"Content-Type": "application/json"} if request_body else {}
+    if headers:
+        request_headers.update(headers)
     request = Request(
         f"{base_url}{path}",
         data=request_body,
-        headers={"Content-Type": "application/json"} if request_body else {},
+        headers=request_headers,
         method="POST" if request_body else "GET",
     )
     try:
@@ -38,14 +42,30 @@ def request_json(
 def main() -> None:
     """Validate health, readiness, error safety, and fixture prediction parity."""
     base_url = os.environ.get("API_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
+    metrics_token = os.environ["METRICS_BEARER_TOKEN"]
     fixture = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
 
     for path in ("/health", "/ready", "/openapi.json"):
         status, _ = request_json(base_url, path)
         assert status == 200, f"{path} returned {status}"
-    for path in ("/docs", "/metrics"):
-        status, _ = request_json(base_url, path, decode_json=False)
-        assert status == 200, f"{path} returned {status}"
+    status, _ = request_json(base_url, "/docs", decode_json=False)
+    assert status == 200, f"/docs returned {status}"
+    missing_metrics_status, _ = request_json(base_url, "/metrics", decode_json=False)
+    assert missing_metrics_status == 401
+    invalid_metrics_status, _ = request_json(
+        base_url,
+        "/metrics",
+        decode_json=False,
+        headers={"Authorization": "Bearer invalid-token"},
+    )
+    assert invalid_metrics_status == 403
+    authorized_metrics_status, _ = request_json(
+        base_url,
+        "/metrics",
+        decode_json=False,
+        headers={"Authorization": f"Bearer {metrics_token}"},
+    )
+    assert authorized_metrics_status == 200
 
     sensitive_value = "SENSITIVE-CI-SENTINEL"
     invalid_status, invalid_body = request_json(

@@ -12,6 +12,11 @@ from fastapi.responses import JSONResponse
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from starlette.middleware.base import BaseHTTPMiddleware
 
+from app.core.http_security import (
+    HttpSecuritySettings,
+    RequestBodyLimitMiddleware,
+    metrics_authentication_response,
+)
 from app.core.logging import configure_logging
 from app.core.metrics import ApiMetrics
 from app.fraud.predictor import FraudPredictor
@@ -68,9 +73,15 @@ def _error_response(request: Request, status_code: int, detail: str) -> JSONResp
     )
 
 
-def create_app(predictor_factory: PredictorFactory = FraudPredictor) -> FastAPI:
+def create_app(
+    predictor_factory: PredictorFactory = FraudPredictor,
+    security_settings: HttpSecuritySettings | None = None,
+) -> FastAPI:
     """Build an application that initializes the champion once per process."""
     logger = configure_logging()
+    resolved_security_settings = (
+        security_settings or HttpSecuritySettings.from_environment()
+    )
 
     app = FastAPI(
         title="Fraud Detection API",
@@ -79,6 +90,7 @@ def create_app(predictor_factory: PredictorFactory = FraudPredictor) -> FastAPI:
     )
     app.state.metrics = ApiMetrics()
     app.state.logger = logger
+    app.state.http_security = resolved_security_settings
     app.state.predictor = None
     app.state.startup_error = False
     try:
@@ -88,6 +100,10 @@ def create_app(predictor_factory: PredictorFactory = FraudPredictor) -> FastAPI:
         app.state.startup_error = True
         logger.exception("predictor_initialization_failed")
     app.add_middleware(RequestMetricsMiddleware)
+    app.add_middleware(
+        RequestBodyLimitMiddleware,
+        max_request_body_bytes=resolved_security_settings.max_request_body_bytes,
+    )
 
     @app.exception_handler(RequestValidationError)
     async def validation_error_handler(
@@ -116,6 +132,11 @@ def create_app(predictor_factory: PredictorFactory = FraudPredictor) -> FastAPI:
     @app.get("/metrics", include_in_schema=False)
     def metrics(request: Request) -> Response:
         """Expose process and application metrics in Prometheus text format."""
+        rejection = metrics_authentication_response(
+            request.headers.get("authorization"), request.app.state.http_security
+        )
+        if rejection is not None:
+            return rejection
         return Response(
             content=generate_latest(request.app.state.metrics.registry),
             media_type=CONTENT_TYPE_LATEST,

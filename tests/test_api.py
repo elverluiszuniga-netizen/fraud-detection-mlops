@@ -1,6 +1,7 @@
 """Integration tests for the local FastAPI inference surface."""
 
 import asyncio
+import json
 from typing import Any
 
 import httpx
@@ -9,9 +10,13 @@ import pandas as pd
 import pytest
 from fastapi import FastAPI
 
+from app.core.http_security import HttpSecuritySettings
 from app.fraud.predictor import FraudPredictor
 from app.main import app as production_app
 from app.main import create_app
+
+METRICS_TOKEN = "test-metrics-token"
+REQUEST_BODY_LIMIT = 256
 
 
 @pytest.fixture(scope="module")
@@ -25,7 +30,13 @@ def predictor() -> FraudPredictor:
 @pytest.fixture()
 def api(predictor: FraudPredictor) -> FastAPI:
     """Create one API surface backed by the verified champion."""
-    return create_app(lambda: predictor)
+    return create_app(
+        lambda: predictor,
+        HttpSecuritySettings(
+            metrics_bearer_token=METRICS_TOKEN,
+            max_request_body_bytes=REQUEST_BODY_LIMIT,
+        ),
+    )
 
 
 def request(app: FastAPI, method: str, path: str, **kwargs: Any) -> httpx.Response:
@@ -139,7 +150,12 @@ def test_health_ready_docs_and_metrics(api: FastAPI) -> None:
     assert request(api, "GET", "/docs").status_code == 200
 
     prediction = request(api, "POST", "/predict", json=payload()).json()
-    metrics = request(api, "GET", "/metrics")
+    metrics = request(
+        api,
+        "GET",
+        "/metrics",
+        headers={"authorization": f"Bearer {METRICS_TOKEN}"},
+    )
     assert metrics.status_code == 200
     assert "fraud_api_http_requests_total" in metrics.text
     assert "fraud_api_inference_duration_seconds" in metrics.text
@@ -148,6 +164,117 @@ def test_health_ready_docs_and_metrics(api: FastAPI) -> None:
         f'fraud_api_predictions_total{{classification="{expected_classification}"}} 1.0'
         in metrics.text
     )
+
+
+def test_metrics_rejects_missing_and_invalid_bearer_tokens(api: FastAPI) -> None:
+    """Protect metrics without disclosing the configured token in HTTP responses."""
+    missing_token = request(api, "GET", "/metrics")
+    invalid_token = request(
+        api, "GET", "/metrics", headers={"authorization": "Bearer invalid-token"}
+    )
+
+    assert missing_token.status_code == 401
+    assert missing_token.headers["www-authenticate"] == "Bearer"
+    assert invalid_token.status_code == 403
+    assert METRICS_TOKEN not in missing_token.text
+    assert METRICS_TOKEN not in invalid_token.text
+
+
+def test_metrics_fail_closed_when_token_is_not_configured(
+    predictor: FraudPredictor,
+) -> None:
+    """Do not accidentally expose metrics in an incomplete deployment."""
+    unconfigured_api = create_app(
+        lambda: predictor,
+        HttpSecuritySettings(metrics_bearer_token=None, max_request_body_bytes=256),
+    )
+
+    response = request(unconfigured_api, "GET", "/metrics")
+
+    assert response.status_code == 503
+    assert response.json() == {"detail": "Metrics unavailable"}
+
+
+def test_request_body_limit_allows_valid_fragmented_payload_without_content_length(
+    api: FastAPI,
+) -> None:
+    """Accept a valid body delivered in ASGI fragments without Content-Length."""
+    encoded_payload = json.dumps(payload()).encode("utf-8")
+
+    async def fragmented_body() -> Any:
+        yield encoded_payload[:20]
+        yield encoded_payload[20:]
+
+    response = request(
+        api,
+        "POST",
+        "/predict",
+        content=fragmented_body(),
+        headers={"content-type": "application/json"},
+    )
+
+    assert response.status_code == 200
+
+
+def test_request_body_limit_rejects_declared_and_fragmented_overflow(
+    api: FastAPI,
+) -> None:
+    """Reject oversized bodies whether their header is accurate or absent."""
+    oversized_body = b"x" * (REQUEST_BODY_LIMIT + 1)
+    declared_response = request(
+        api,
+        "POST",
+        "/predict",
+        content=oversized_body,
+        headers={"content-type": "application/json"},
+    )
+
+    async def fragmented_body() -> Any:
+        yield b"x" * 128
+        yield b"x" * 129
+
+    fragmented_response = request(
+        api,
+        "POST",
+        "/predict",
+        content=fragmented_body(),
+        headers={"content-type": "application/json"},
+    )
+
+    assert declared_response.status_code == 413
+    assert fragmented_response.status_code == 413
+    assert declared_response.json() == {"detail": "Request body too large"}
+
+
+def test_request_body_limit_rejects_inconsistent_content_length(api: FastAPI) -> None:
+    """Count actual bytes even when Content-Length understates the body."""
+    response = request(
+        api,
+        "POST",
+        "/predict",
+        content=b"x" * (REQUEST_BODY_LIMIT + 1),
+        headers={"content-type": "application/json", "content-length": "1"},
+    )
+
+    assert response.status_code == 413
+
+
+def test_concurrent_predictions_preserve_the_response_contract(api: FastAPI) -> None:
+    """Serve concurrent client requests without changing the champion output."""
+
+    async def send_concurrently() -> list[httpx.Response]:
+        transport = httpx.ASGITransport(app=api)
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://test"
+        ) as client:
+            return await asyncio.gather(
+                *(client.post("/predict", json=payload()) for _ in range(4))
+            )
+
+    responses = asyncio.run(send_concurrently())
+
+    assert [response.status_code for response in responses] == [200, 200, 200, 200]
+    assert len({response.json()["fraud_probability"] for response in responses}) == 1
 
 
 def unavailable_predictor() -> None:

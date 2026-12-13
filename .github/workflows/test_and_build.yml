@@ -110,7 +110,14 @@ jobs:
           retention-days: 35
 
       - name: Start runtime image
-        run: docker run --detach --name fraud-api-ci --publish 127.0.0.1:8000:8000 fraud-detection-mlops:ci
+        run: |
+          metrics_token=$(openssl rand -hex 32)
+          echo "METRICS_BEARER_TOKEN=$metrics_token" >> "$GITHUB_ENV"
+          export METRICS_BEARER_TOKEN="$metrics_token"
+          docker run --detach --name fraud-api-ci --publish 127.0.0.1:8000:8000 \
+            --env METRICS_BEARER_TOKEN \
+            --env MAX_REQUEST_BODY_BYTES=65536 \
+            fraud-detection-mlops:ci
 
       - name: Wait for readiness
         run: |
@@ -127,7 +134,7 @@ jobs:
         run: |
           API_BASE_URL=http://127.0.0.1:8000 uv run python .github/scripts/validate_api_parity.py
           curl --fail --silent --show-error http://127.0.0.1:8000/health
-          curl --fail --silent --show-error http://127.0.0.1:8000/metrics | grep -q 'fraud_api_http_requests_total'
+          curl --fail --silent --show-error --header "Authorization: Bearer $METRICS_BEARER_TOKEN" http://127.0.0.1:8000/metrics | grep -q 'fraud_api_http_requests_total'
           test "$(docker exec fraud-api-ci sha256sum /app/app/artifacts/XGBoost.ubj | awk '{print $1}')" = "$CHAMPION_SHA256"
           ! docker logs fraud-api-ci 2>&1 | grep -q 'SENSITIVE-CI-SENTINEL'
 

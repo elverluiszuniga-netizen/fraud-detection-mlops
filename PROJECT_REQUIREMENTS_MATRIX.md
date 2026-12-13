@@ -40,3 +40,19 @@ Requisitos consolidados del PDF oficial (P, páginas según el visor), de la act
 | R02 | Parcial | README con problema, flujo, contrato, comandos, ejemplo HTTP y resultados locales y Docker verificables. Conclusiones finales y evidencia publicada siguen pendientes. |
 | R09 | Parcial | API local expone `/metrics` con solicitudes, latencias, inferencia, clases y errores. Faltan `/monitor`, Prometheus, Grafana y evidencia Cloud. |
 | R04, R06–R08, R10, R12–R13 | Pendiente | Corresponden a fases posteriores. |
+
+## Avance verificado en Fase 4
+
+Esta sección sustituye el estado parcial anterior para los requisitos cubiertos
+por Fase 4. La evidencia remota está en la ejecución verde
+`49128564234`; la evidencia de cierre y los límites están en
+`PHASE_4_IMPLEMENTATION_REPORT.md`.
+
+| Requisito | Estado | Evidencia verificada |
+|---|---|---|
+| R01 | Parcial | Repositorio público, `main` publicado y workflow con acciones fijadas. Falta el release académico final de Fase 7. |
+| R05 | Cumplido para Fase 4 | Python 3.14.5, `uv.lock`, sync congelado y pruebas tanto locales como Linux amd64. |
+| R06 | Cumplido para Fase 4 | Ruff, 32 pruebas, hash, gate Trivy/VEX/inventario, artefactos 35 días y escaneo semanal. |
+| R07 | Cumplido | Imagen Linux amd64 publicada en GHCR por digest, SBOM, atestación, pull anónimo y ejecución funcional/paridad posteriores a la auditoría. |
+| R08 | Pendiente | Requiere autorización de Fase 5, cuenta cloud, presupuesto y despliegue HTTPS externo. |
+| R09–R13 | Pendiente | Permanecen fuera del alcance de Fase 4. |

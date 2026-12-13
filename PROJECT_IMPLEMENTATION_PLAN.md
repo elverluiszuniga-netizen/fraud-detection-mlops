@@ -30,6 +30,20 @@ Meta interna: viernes 11 de diciembre de 2026 (Lima). Fases 0–7 prioritarias. 
 3. Portar contrato de features con fixtures, preservar exactitud de metadata, preparar interfaz CLI de entrenamiento opt-in con outputs aislados y dejar prueba de que no afecta el champion.
 4. Documentar comandos reproducibles, mapa de archivos y troubleshooting inicial. Cerrar F1 con comprobación de hashes, lint, pruebas y lectura de contrato. La creación de remotos, commits, publicación y gasto se gestiona cuando se autorice el alcance aplicable.
 
+## Estado tras Fase 4 y siguiente autorización
+
+Fases 1–4 están cerradas. Fase 4 dejó una imagen pública por digest, SBOM,
+atestación, escaneo Trivy, VEX verificable, excepciones individuales con
+expiración y monitoreo semanal. La cadena pública vulnerable anterior fue
+retirada tras auditoría y autorización explícita.
+
+La Fase 5 no ha comenzado. Su propuesta se documenta en
+`docs/proposals/phase_5_cloud_deployment.md`: decidir proveedor/cuenta/región,
+presupuesto máximo y control de ingreso; crear identidad OIDC de mínimo
+privilegio; desplegar un digest atestado sin tráfico; ejecutar smoke/paridad;
+promover gradualmente; medir coste/arranque y ensayar rollback. Ningún recurso,
+contrato ni facturación cloud se inicia sin autorización humana.
+
 ## Acompañamiento didáctico
 
 Por fase, mantener una guía breve con propósito, archivo de entrada, flujo de datos, comandos manuales, salida esperada, diagnóstico de fallos reales y prueba de cierre. Vincular desde README y registrar decisiones de formato, umbral, despliegue y almacenamiento en `docs/decisions`. Las guías de adaptación cubrirán entradas conocidas al decidir, transformadores congelados, test de paridad, métricas, baseline y retorno del adaptador. Etiquetar documentación de diseño como propuesta y actualizar el tutorial al mismo tiempo que se verifica el componente real.

@@ -14,12 +14,12 @@ flowchart LR
     Checks --> Docker[Build y pruebas Docker Linux amd64]
     Docker --> HTTP[Readiness, HTTP y paridad]
     HTTP --> Security[Trivy, VEX, excepciones e inventario]
-    Security -->|push validado a main o tag v*| GHCR[GHCR privado por SHA]
+    Security -->|push validado a main o tag v*| GHCR[GHCR público por SHA]
 ```
 
 El workflow `test-and-build` se ejecuta en pull requests, pushes a `main`, ejecución manual y cada lunes. Solo un push validado a `main` o una etiqueta `v*` puede publicar en GHCR. La imagen recibe una etiqueta inmutable `sha-<commit-completo>` y, para etiquetas de versión, también `v*`. Las etiquetas incluyen metadata OCI de fuente y revisión. La publicación queda después de Ruff, Pytest, hash del champion, build Linux, readiness, smoke HTTP, paridad, Trivy, VEX, excepciones temporales e inventario.
 
-Cuando el paquete sea público, descargar una imagen por SHA y ejecutarla localmente:
+La imagen vigente se descarga anónimamente por digest o por su tag inmutable:
 
 ```powershell
 $commit = '<full-commit-sha>'
@@ -27,7 +27,10 @@ docker pull "ghcr.io/elverluiszuniga-netizen/fraud-detection-mlops:sha-$commit"
 docker run --rm --publish 127.0.0.1:8000:8000 "ghcr.io/elverluiszuniga-netizen/fraud-detection-mlops:sha-$commit"
 ```
 
-El paquete permanece privado durante la remediación y no se debe asumir que el pull anónimo esté habilitado. La visibilidad se revisará sólo después de una ejecución CI verde y de revisar las versiones existentes.
+El paquete es público después de una ejecución CI verde, atestación y auditoría
+de todas las versiones. La cadena vulnerable previa fue retirada; no use tags
+distintos de un digest o de `sha-af7fd58f3c14141361dc9953ba8393e710f1d9df` sin
+revisar su workflow y su informe Trivy.
 
 ## Gate de seguridad del runtime
 
@@ -144,4 +147,4 @@ La validación de seguridad de Fase 4 midió 405.30 MiB y 4.721 s hasta `/ready`
 
 ## Límites vigentes
 
-La API no incluye autenticación, cuotas, almacenamiento de tráfico, Evidently, Prometheus/Grafana ni despliegue. CI/CD y GHCR privado ya están implementados; la visibilidad pública del paquete requiere revisión administrativa posterior a la remediación. La imagen Docker está validada en Linux amd64, pero la operación remota y la observabilidad completa corresponden a fases posteriores.
+La API no incluye autenticación, cuotas, almacenamiento de tráfico, Evidently, Prometheus/Grafana ni despliegue. CI/CD y GHCR público ya están implementados; la imagen vigente fue validada anónimamente por digest en Linux amd64. La operación cloud y la observabilidad completa corresponden a fases posteriores.

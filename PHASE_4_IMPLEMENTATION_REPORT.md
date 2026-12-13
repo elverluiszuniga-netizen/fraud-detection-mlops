@@ -2,13 +2,20 @@
 
 ## Estado
 
-La remediación local está validada el 13 de diciembre de 2026. La primera
-ejecución remota validó completamente el job `Validate source and Linux image`
-en 1 min 47 s, pero la publicación se detuvo antes de sus pasos porque cinco
-SHAs de acciones de publicación no resolvían a etiquetas oficiales. Se
-verificaron las etiquetas oficiales y se corrigieron sus pins en el commit de
-seguimiento. No se declara publicada una imagen antes de observar la evidencia
-de ese segundo workflow. El paquete GHCR continúa privado.
+Fase 4 cerrada el 13 de diciembre de 2026. La primera ejecución remota validó
+completamente el job `Validate source and Linux image` en 1 min 47 s, pero la
+publicación se detuvo antes de sus pasos porque cinco SHAs de acciones de
+publicación no resolvían a etiquetas oficiales. Se verificaron las etiquetas
+oficiales y se corrigieron sus pins. La ejecución posterior
+[`49128564234`](https://github.com/elverluiszuniga-netizen/fraud-detection-mlops/actions/runs/49128564234)
+terminó verde: validación 2 min 25 s, publicación privada/atestación 1 min 23 s.
+
+La imagen publicada y verificada anónimamente es
+`ghcr.io/elverluiszuniga-netizen/fraud-detection-mlops@sha256:d6fe7c6cf1e50ccea600e694b80d482e2e00ef120f042252e95d8c3b6590c640`,
+etiquetada `sha-af7fd58f3c14141361dc9953ba8393e710f1d9df`. El paquete es
+público. Después de la auditoría se retiró únicamente la cadena previa
+vulnerable: IDs `1755384002`, `1755383958` y `1755383979`; los tres devuelven
+404 y no están referenciados por la cadena vigente.
 
 ## Decisiones
 
@@ -40,6 +47,8 @@ de ese segundo workflow. El paquete GHCR continúa privado.
 | Champion | SHA-256 `44a20bc0e2abbd276ae94790db404248d2ab2c5d01025b00b2e4f935b6f220e4`; 24 rondas y umbral 0.5. |
 | Mínimo privilegio | `user=appuser`, healthcheck `healthy`; el proceso no escribe el champion. |
 | TLS y secreto | HTTPS verificó CA; no apareció `SENSITIVE-CI-SENTINEL` en logs ni en el error 422. |
+| GHCR público | Pull anónimo por digest, ejecución post-eliminación, endpoints, paridad, hash, healthcheck y VEX correctos. |
+| Cadena vulnerable retirada | Tag `sha-d2b08…`, índice `63ae960e…`, manifiesto `b680655c…` y atestación `6455fb7a…` eliminados con autorización; API de paquetes devuelve 404. |
 
 ## Medición local
 
@@ -67,11 +76,14 @@ fase repitió la paridad completa y los endpoints tras el cambio de runtime.
   inventario impide publicar cualquier resultado nuevo hasta revisar y actualizar
   las decisiones. Esto es un control de reproducibilidad de la composición,
   no una garantía de identidad binaria sin un snapshot APT.
-- Debe observarse una ejecución remota verde antes de solicitar el cambio de
-  visibilidad de GHCR. No se elimina ni se hace pública ninguna versión previa.
+- La siguiente revisión de excepciones es antes del 12 de enero de 2027. La
+  imagen se publica con digest inmutable; un nuevo commit crea otra versión y
+  debe atravesar el mismo gate antes de promoción.
 
 ## Tiempo
 
 No existe un cronómetro continuo de la Fase 4, que fue interrumpida por los
 bloqueos de Docker y autenticación. Se conservan tiempos medidos de pruebas y
-arranque arriba; el informe no inventa un tiempo acumulado.
+arranque arriba; el informe no inventa un tiempo acumulado. La última
+validación pública posterior a la eliminación completó los endpoints, paridad,
+hash, VEX y mínimo privilegio sin fallo.

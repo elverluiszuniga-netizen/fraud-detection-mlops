@@ -60,3 +60,14 @@ endpoints HTTP, paridad `<= 1e-7`, DNS, HTTPS, readiness, apagado ordenado y
 pruebas de carga. El workflow semanal conserva por 35 días tanto el informe
 Trivy completo como el SBOM CycloneDX, y genera procedencia/SBOM al publicar.
 Ninguna optimización de tamaño sustituye estas verificaciones.
+
+## Cierre de una publicación pública
+
+Publicar no es el último paso: se consulta cada versión de GHCR, se relacionan
+sus manifests y atestaciones con el digest aprobado y se vuelve a descargar la
+imagen sin credenciales. Si una versión anterior contiene vulnerabilidades no
+aprobadas, primero se conserva la evidencia de escaneo y se solicita una
+autorización que enumere los IDs exactos a retirar. Después se confirma por API
+que devuelven 404 y se repiten endpoints, paridad, hash y VEX sobre el digest
+que permanece público. La receta operacional, incluida la revocación de
+`delete:packages`, está en `docs/operations/phase_4_release_and_security.md`.

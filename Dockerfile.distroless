@@ -1,0 +1,59 @@
+# Evaluation candidate only. The builder and runtime are both Debian 13 (Trixie).
+ARG PYTHON_IMAGE=python:3.14.5-slim-trixie@sha256:c845af9399020c7e562969a13689e929074a10fd057acd1b1fad06a2fb068e97
+ARG RUNTIME_IMAGE=gcr.io/distroless/python3-debian13:nonroot@sha256:ea9e345788506e3b546f48ac256f461ab4c98bd08360878ae27fb1ec500304f0
+
+FROM ${PYTHON_IMAGE} AS python-runtime
+
+FROM python-runtime AS builder
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    UV_LINK_MODE=copy \
+    UV_COMPILE_BYTECODE=1
+
+WORKDIR /build
+
+RUN pip install --no-cache-dir uv==0.11.16
+
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-dev --no-install-project
+
+
+FROM builder AS test
+
+COPY app ./app
+COPY tests ./tests
+RUN uv sync --frozen --all-groups --no-install-project \
+    && uv run pytest -q
+
+
+FROM ${RUNTIME_IMAGE} AS runtime
+
+ENV PATH="/opt/venv/bin:/usr/local/bin:${PATH}" \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONFAULTHANDLER=1
+
+WORKDIR /app
+
+# Python comes from the official Debian 13 Python stage. No Debian system
+# libraries are copied; the maintained distroless Python runtime provides glibc,
+# TLS, CA certificates, DNS support, C++ and FFI runtime libraries.
+COPY --from=python-runtime /usr/local /usr/local
+COPY --from=builder /build/.venv /opt/venv
+# Source code and the immutable champion stay root-owned and world-readable.
+# The serving process is non-root and has no write permission over the model.
+COPY app ./app
+
+USER 65532:65532
+
+EXPOSE 8000
+
+# The distroless Python base has a Python 3.13 entrypoint. Serving must use
+# the explicitly copied, pinned Python 3.14.5 runtime instead.
+ENTRYPOINT []
+
+HEALTHCHECK --interval=30s --timeout=3s --start-period=30s --retries=3 \
+    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=2).close()"]
+
+CMD ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

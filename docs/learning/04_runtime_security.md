@@ -1,0 +1,62 @@
+# Runtime mínimo: builder, ABI y superficie de ataque
+
+Una imagen de producción no necesita herramientas de construcción. En este
+proyecto el builder oficial instala `uv`, resuelve el entorno exactamente con
+`uv.lock` y ejecuta pruebas. El runtime sólo recibe Python, el entorno virtual,
+la aplicación y el champion. Esa separación evita que `uv`, `apt`, Perl o
+compiladores queden disponibles durante la inferencia.
+
+```dockerfile
+FROM ${PYTHON_IMAGE} AS builder
+RUN pip install --no-cache-dir uv==0.11.16
+RUN uv sync --frozen --no-dev --no-install-project
+
+FROM ${RUNTIME_IMAGE} AS runtime
+COPY --from=builder /build/.venv /opt/venv
+```
+
+Una imagen `slim` reduce paquetes, pero todavía incluye componentes generales
+del sistema. Una imagen distroless reduce más la superficie: no tiene shell ni
+gestor de paquetes. Esto mejora el mínimo privilegio, pero exige comprobar ABI,
+bibliotecas dinámicas, señales y observabilidad. La variante `:debug` sirve
+para diagnóstico, no para producción.
+
+## ABI y bibliotecas dinámicas
+
+La compatibilidad no se deduce del tamaño de la imagen. `ldd` confirmó que
+XGBoost requiere glibc, C++, GCC y OpenMP. CPython necesita TLS, FFI y zlib;
+sus extensiones opcionales interactivas usan ncurses/tinfo. Un runtime pequeño
+puede fallar al importar `ctypes`, como ocurrió con `cc-debian13` sin
+`libffi.so.8`.
+
+La regla aplicada es no copiar bibliotecas entre distribuciones incompatibles.
+Builder y runtime del candidato compatible fueron Debian 13. Además, cada
+componente debe conservar procedencia inventariable: un resultado favorable no
+vale si se obtuvo ocultando metadatos a Trivy o al SBOM.
+
+## Vulnerabilidades sin arreglo
+
+El gate falla ante cualquier High o Critical, incluso sin fix disponible. La
+única excepción es una decisión individual de High, con paquete y versión
+exactos, riesgo bajo, controles, responsable y máximo 30 días. Un VEX tampoco
+es una exclusión general: en este proyecto cubre únicamente el CVE de zlib y
+se acompaña de una prueba que busca MiniZip y su símbolo vulnerable dentro de
+la imagen. Un CVE nuevo, una versión distinta, un inventario modificado o una
+excepción vencida bloquean automáticamente la publicación.
+
+## Operación segura
+
+El proceso corre sin root, el champion se copia como root-owned y queda sólo
+legible para el usuario de servicio. El healthcheck usa forma exec para no
+depender de `/bin/sh`, que no existe en un runtime distroless:
+
+```dockerfile
+USER 65532:65532
+HEALTHCHECK CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=2).close()"]
+```
+
+La aceptación exige Ruff, Pytest, hash del champion, 24 rondas, umbral 0.5,
+endpoints HTTP, paridad `<= 1e-7`, DNS, HTTPS, readiness, apagado ordenado y
+pruebas de carga. El workflow semanal conserva por 35 días tanto el informe
+Trivy completo como el SBOM CycloneDX, y genera procedencia/SBOM al publicar.
+Ninguna optimización de tamaño sustituye estas verificaciones.

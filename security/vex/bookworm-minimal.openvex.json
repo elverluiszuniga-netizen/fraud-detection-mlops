@@ -1,0 +1,28 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://github.com/elverluiszuniga-netizen/fraud-detection-mlops/security/vex/bookworm-minimal.openvex.json",
+  "author": "elverluiszuniga-netizen",
+  "role": "Project owner",
+  "timestamp": "2026-12-13T00:00:00Z",
+  "version": 1,
+  "statements": [
+    {
+      "vulnerability": {"name": "CVE-2023-45853"},
+      "products": [
+        {
+          "@id": "pkg:oci/fraud-detection-mlops@bookworm-minimal?repository_url=ghcr.io/elverluiszuniga-netizen/fraud-detection-mlops"
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Debian Bookworm does not build MiniZip from its zlib package. Runtime verification confirms libminizip paths and zipOpenNewFileInZip4_64 are absent.",
+      "action_statement": "Revalidate this assertion on every image build and weekly scan.",
+      "x_fraud_runtime": {
+        "package": "zlib1g",
+        "installed_version": "1:1.2.13.dfsg-1+deb12u1",
+        "runtime_base": "debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e",
+        "champion_sha256": "44a20bc0e2abbd276ae94790db404248d2ab2c5d01025b00b2e4f935b6f220e4"
+      }
+    }
+  ]
+}

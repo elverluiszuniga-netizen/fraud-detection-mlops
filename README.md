@@ -13,13 +13,13 @@ flowchart LR
     Push[Push o pull request] --> Checks[Ruff, Pytest y hash del champion]
     Checks --> Docker[Build y pruebas Docker Linux amd64]
     Docker --> HTTP[Readiness, HTTP y paridad]
-    HTTP -->|push main o tag v*| GHCR[GHCR por SHA del commit]
-    GHCR --> Pull[Pull anónimo y smoke publicado]
+    HTTP --> Security[Trivy, VEX, excepciones e inventario]
+    Security -->|push validado a main o tag v*| GHCR[GHCR privado por SHA]
 ```
 
-El workflow `test-and-build` se ejecuta en pull requests y pushes a `main`. Solo un push validado a `main` o una etiqueta `v*` puede publicar en GHCR. La imagen recibe una etiqueta inmutable `sha-<commit-completo>` y, para etiquetas de versión, también `v*`. Las etiquetas incluyen metadata OCI de fuente y revisión. La publicación queda después de Ruff, Pytest, hash del champion, build Linux, readiness, smoke HTTP y paridad.
+El workflow `test-and-build` se ejecuta en pull requests, pushes a `main`, ejecución manual y cada lunes. Solo un push validado a `main` o una etiqueta `v*` puede publicar en GHCR. La imagen recibe una etiqueta inmutable `sha-<commit-completo>` y, para etiquetas de versión, también `v*`. Las etiquetas incluyen metadata OCI de fuente y revisión. La publicación queda después de Ruff, Pytest, hash del champion, build Linux, readiness, smoke HTTP, paridad, Trivy, VEX, excepciones temporales e inventario.
 
-Tras una ejecución verde, descargar una imagen por SHA y ejecutarla localmente:
+Cuando el paquete sea público, descargar una imagen por SHA y ejecutarla localmente:
 
 ```powershell
 $commit = '<full-commit-sha>'
@@ -27,7 +27,13 @@ docker pull "ghcr.io/elverluiszuniga-netizen/fraud-detection-mlops:sha-$commit"
 docker run --rm --publish 127.0.0.1:8000:8000 "ghcr.io/elverluiszuniga-netizen/fraud-detection-mlops:sha-$commit"
 ```
 
-El paquete público y sus tags se consultan en <https://github.com/elverluiszuniga-netizen/fraud-detection-mlops/pkgs/container/fraud-detection-mlops>.
+El paquete permanece privado durante la remediación y no se debe asumir que el pull anónimo esté habilitado. La visibilidad se revisará sólo después de una ejecución CI verde y de revisar las versiones existentes.
+
+## Gate de seguridad del runtime
+
+El runtime productivo es `debian:bookworm-slim` fijado por digest. Cada ejecución de CI y el escaneo semanal del lunes 03:17 UTC generan un informe Trivy JSON y un SBOM CycloneDX, retenidos 35 días. El gate falla ante cualquier hallazgo High/Critical salvo ocho excepciones High exactas, de riesgo bajo y hasta el 12 de enero de 2027, o el VEX exacto de zlib validado contra la ausencia de MiniZip. No hay exclusiones generales.
+
+Los controles y su evidencia están en [security/exceptions/bookworm-minimal.json](security/exceptions/bookworm-minimal.json), [security/vex/bookworm-minimal.openvex.json](security/vex/bookworm-minimal.openvex.json) y [ADR 004](docs/decisions/004_runtime_security_evaluation.md). Si una excepción expira, aparece una vulnerabilidad nueva o cambia el inventario, la publicación queda bloqueada automáticamente.
 
 ## Inicio reproducible
 
@@ -108,7 +114,7 @@ La Fase 2 verificó por HTTP local `/health`, `/ready`, `/predict`, `/metrics` y
 
 ## Contenedor Linux amd64
 
-La imagen usa `python:3.14.5-slim-bookworm` fijada al digest `sha256:a9bee15510a364124aa24692899d269835683b883de42f7ebec8c293cf679ccb`. El build multietapa instala las dependencias runtime desde `uv.lock`, ejecuta las pruebas en una etapa Linux separada y deja fuera de la imagen final las herramientas de build y test. `libgomp1` es la dependencia runtime explícita de OpenMP para XGBoost.
+La imagen usa un builder `python:3.14.5-slim-bookworm` fijado al digest `sha256:a9bee15510a364124aa24692899d269835683b883de42f7ebec8c293cf679ccb` y un runtime `debian:bookworm-slim` fijado a `sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e`. El build multietapa instala las dependencias runtime desde `uv.lock`, ejecuta las pruebas en una etapa Linux separada y deja fuera de la imagen final las herramientas de build y test. `libgomp1` conserva OpenMP para XGBoost; `libffi8`, `libssl3` y certificados CA conservan extensiones nativas y TLS.
 
 Construir la etapa que prueba el proyecto en Linux amd64:
 
@@ -134,8 +140,8 @@ docker logs fraud-api
 docker stop fraud-api
 ```
 
-La Fase 3 midió una imagen de 398.21 MiB, arranque hasta `/ready` de 3.182 s y latencia media host-a-contenedor de 15.826 ms sobre los siete fixtures. Estas medidas son locales con Docker Desktop Linux amd64, imagen ya construida y solicitudes secuenciales. La paridad fue exacta frente a los fixtures con tolerancia `1e-7`.
+La validación de seguridad de Fase 4 midió 405.30 MiB y 4.721 s hasta `/ready`, con Docker Desktop Linux amd64 y una imagen recién iniciada. Los siete fixtures conservaron paridad con tolerancia `1e-7`; además se validaron TLS con CA, healthcheck sano, usuario `appuser`, hash del champion, 24 rondas y umbral 0.5.
 
 ## Límites vigentes
 
-La API no incluye CI/CD, autenticación, cuotas, almacenamiento de tráfico, Evidently, Prometheus/Grafana ni despliegue. La imagen Docker está validada en Linux amd64, pero la operación remota y la observabilidad completa corresponden a fases posteriores.
+La API no incluye autenticación, cuotas, almacenamiento de tráfico, Evidently, Prometheus/Grafana ni despliegue. CI/CD y GHCR privado ya están implementados; la visibilidad pública del paquete requiere revisión administrativa posterior a la remediación. La imagen Docker está validada en Linux amd64, pero la operación remota y la observabilidad completa corresponden a fases posteriores.

@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "artifact": {
+    "reference": "fraud-detection-mlops:bookworm-minimal",
+    "runtime_base": "debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e",
+    "champion_sha256": "44a20bc0e2abbd276ae94790db404248d2ab2c5d01025b00b2e4f935b6f220e4",
+    "inventory_sha256": "f7538a873306a10f9a9616577899a391b3628d5388189d9e092b52d19901d7af"
+  },
+  "issued_on": "2026-12-13",
+  "approval_reference": "User authorization dated 2026-12-13",
+  "exceptions": [
+    {
+      "cve": "CVE-2026-41992",
+      "package": "gzip",
+      "installed_version": "1.12-1",
+      "severity": "HIGH",
+      "residual_risk": "low",
+      "approved_by": "elverluiszuniga-netizen",
+      "expires_on": "2027-01-12",
+      "controls": ["non-root runtime", "no file-decompression endpoint", "weekly rescan"]
+    },
+    {
+      "cve": "CVE-2026-54369",
+      "package": "libacl1",
+      "installed_version": "2.3.1-3",
+      "severity": "HIGH",
+      "residual_risk": "low",
+      "approved_by": "elverluiszuniga-netizen",
+      "expires_on": "2027-01-12",
+      "controls": ["non-root runtime", "no ACL API use", "weekly rescan"]
+    },
+    {
+      "cve": "CVE-2026-16742",
+      "package": "libsystemd0",
+      "installed_version": "252.39-1~deb12u2",
+      "severity": "HIGH",
+      "residual_risk": "low",
+      "approved_by": "elverluiszuniga-netizen",
+      "expires_on": "2027-01-12",
+      "controls": ["no systemd-homed", "non-root runtime", "weekly rescan"]
+    },
+    {
+      "cve": "CVE-2025-69720",
+      "package": "libtinfo6",
+      "installed_version": "6.4-4",
+      "severity": "HIGH",
+      "residual_risk": "low",
+      "approved_by": "elverluiszuniga-netizen",
+      "expires_on": "2027-01-12",
+      "controls": ["no interactive terminal endpoint", "non-root runtime", "weekly rescan"]
+    },
+    {
+      "cve": "CVE-2026-16742",
+      "package": "libudev1",
+      "installed_version": "252.39-1~deb12u2",
+      "severity": "HIGH",
+      "residual_risk": "low",
+      "approved_by": "elverluiszuniga-netizen",
+      "expires_on": "2027-01-12",
+      "controls": ["no systemd-homed", "non-root runtime", "weekly rescan"]
+    },
+    {
+      "cve": "CVE-2025-69720",
+      "package": "ncurses-base",
+      "installed_version": "6.4-4",
+      "severity": "HIGH",
+      "residual_risk": "low",
+      "approved_by": "elverluiszuniga-netizen",
+      "expires_on": "2027-01-12",
+      "controls": ["no interactive terminal endpoint", "weekly rescan"]
+    },
+    {
+      "cve": "CVE-2025-69720",
+      "package": "ncurses-bin",
+      "installed_version": "6.4-4",
+      "severity": "HIGH",
+      "residual_risk": "low",
+      "approved_by": "elverluiszuniga-netizen",
+      "expires_on": "2027-01-12",
+      "controls": ["infocmp not invoked by service", "weekly rescan"]
+    },
+    {
+      "cve": "CVE-2026-9538",
+      "package": "perl-base",
+      "installed_version": "5.36.0-7+deb12u4",
+      "severity": "HIGH",
+      "residual_risk": "low",
+      "approved_by": "elverluiszuniga-netizen",
+      "expires_on": "2027-01-12",
+      "controls": ["no Perl execution path", "non-root runtime", "weekly rescan"]
+    }
+  ]
+}

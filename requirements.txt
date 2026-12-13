@@ -71,8 +71,9 @@ numpy==2.5.3 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or (pl
     #   scikit-learn
     #   scipy
     #   xgboost
-nvidia-nccl-cu13==2.32.6 ; platform_machine == 'x86_64' and sys_platform == 'linux' \
-    --hash=sha256:76e7aad00482092baf01e13e66f441d54c96b5cf1e3f143dee27db7f731d41ba
+nvidia-nccl-cu13==2.32.7 ; platform_machine == 'x86_64' and sys_platform == 'linux' \
+    --hash=sha256:aeb74cd018c1825f5bd5a7c3420a288c648001368b85ac3c5569aa4e7658d4ca \
+    --hash=sha256:b0635c3c752847f063926726e872d6282ad7c2058ea725e53a482f1088155a28
     # via xgboost
 opentelemetry-api==1.46.1 ; (platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine == 'AMD64' and sys_platform == 'win32') \
     --hash=sha256:070965952c8c5c5fe4784b19c1a413aaa9d4f9e0651bc3cbac4aa8a74888acd9 \

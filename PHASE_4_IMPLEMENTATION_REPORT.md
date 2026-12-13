@@ -2,10 +2,13 @@
 
 ## Estado
 
-La remediación local está validada el 13 de diciembre de 2026. La ejecución
-remota que publica el commit de esta remediación se registra después de que el
-workflow de GitHub Actions finalice; no se declara publicada una imagen antes
-de observar esa evidencia. El paquete GHCR continúa privado.
+La remediación local está validada el 13 de diciembre de 2026. La primera
+ejecución remota validó completamente el job `Validate source and Linux image`
+en 1 min 47 s, pero la publicación se detuvo antes de sus pasos porque cinco
+SHAs de acciones de publicación no resolvían a etiquetas oficiales. Se
+verificaron las etiquetas oficiales y se corrigieron sus pins en el commit de
+seguimiento. No se declara publicada una imagen antes de observar la evidencia
+de ese segundo workflow. El paquete GHCR continúa privado.
 
 ## Decisiones
 

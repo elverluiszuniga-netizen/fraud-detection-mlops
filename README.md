@@ -2,6 +2,33 @@
 
 Servicio local de inferencia para el champion XGBoost de fraude PaySim. El artefacto es inmutable y la API reutiliza exactamente el predictor, las transformaciones y el umbral verificados en la Fase 1.
 
+[![test-and-build](https://github.com/elverluiszuniga-netizen/fraud-detection-mlops/actions/workflows/test_and_build.yml/badge.svg?branch=main)](https://github.com/elverluiszuniga-netizen/fraud-detection-mlops/actions/workflows/test_and_build.yml)
+
+Repositorio público: <https://github.com/elverluiszuniga-netizen/fraud-detection-mlops>
+
+## Integración continua y versionado
+
+```mermaid
+flowchart LR
+    Push[Push o pull request] --> Checks[Ruff, Pytest y hash del champion]
+    Checks --> Docker[Build y pruebas Docker Linux amd64]
+    Docker --> HTTP[Readiness, HTTP y paridad]
+    HTTP -->|push main o tag v*| GHCR[GHCR por SHA del commit]
+    GHCR --> Pull[Pull anónimo y smoke publicado]
+```
+
+El workflow `test-and-build` se ejecuta en pull requests y pushes a `main`. Solo un push validado a `main` o una etiqueta `v*` puede publicar en GHCR. La imagen recibe una etiqueta inmutable `sha-<commit-completo>` y, para etiquetas de versión, también `v*`. Las etiquetas incluyen metadata OCI de fuente y revisión. La publicación queda después de Ruff, Pytest, hash del champion, build Linux, readiness, smoke HTTP y paridad.
+
+Tras una ejecución verde, descargar una imagen por SHA y ejecutarla localmente:
+
+```powershell
+$commit = '<full-commit-sha>'
+docker pull "ghcr.io/elverluiszuniga-netizen/fraud-detection-mlops:sha-$commit"
+docker run --rm --publish 127.0.0.1:8000:8000 "ghcr.io/elverluiszuniga-netizen/fraud-detection-mlops:sha-$commit"
+```
+
+El paquete público y sus tags se consultan en <https://github.com/elverluiszuniga-netizen/fraud-detection-mlops/pkgs/container/fraud-detection-mlops>.
+
 ## Inicio reproducible
 
 Se requiere Python 3.14.5 y `uv`. Desde un entorno limpio:

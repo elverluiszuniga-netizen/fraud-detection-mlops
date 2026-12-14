@@ -49,3 +49,8 @@ Azure Container Apps Consumption con escala 0–1.
 - El Job se crea inicialmente como `Manual` para validar el flujo extremo a
   extremo. La programación diaria a las 02:00 UTC sólo se activa mediante el
   parámetro Bicep `scheduleEnabled=true` después de superar esos gates.
+- El entorno `fdmlop-aca-env` existente resultó ser ACA Express. ARM rechazó
+  `Microsoft.App/jobs` con `ExpressEnvironmentResourceNotSupported`; por tanto
+  esta decisión no puede materializarse allí. No se creó Job, RBAC dependiente
+  ni schedule. Crear un entorno ACA estándar adicional u otro ejecutor es una
+  decisión de coste/arquitectura pendiente de autorización explícita.

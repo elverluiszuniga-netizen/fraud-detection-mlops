@@ -1,7 +1,9 @@
 # Fase 6 — Informe de implementación y gates locales
 
 Fecha de control: 14 de diciembre de 2026 (America/Lima). La fase permanece
-abierta: no autoriza publicar imágenes, actualizar la API ni cerrar Fase 6.
+abierta: las imágenes se publicaron y superaron los gates, pero la arquitectura
+actual bloquea la creación del Job remoto. No se actualizó la API ni se activó
+una programación.
 
 Actualización de despliegue controlado: la fundación remota fue autorizada y
 creada en `rg-fdmlop-prod-brs`, Brazil South. Incluye la cuenta Standard LRS
@@ -30,13 +32,13 @@ endpoints Azure autenticados; no se declara como aislamiento privado.
 
 | Gate | Resultado real |
 | --- | --- |
-| Pytest Linux amd64 | **54 passed**, 2 advertencias deprecadas de NumPy desde Evidently, 5.51 s. |
+| Pytest Linux amd64 | **55 passed**, 2 advertencias deprecadas de NumPy desde Evidently, 12.67 s en el build local final. |
 | Ruff format/check | Correcto en `app`, `monitoring` y `tests`. |
 | Paridad | Los siete fixtures de referencia preservan scores con `atol=1e-7`, clasificación y contrato. |
 | Champion | SHA-256 `44a20bc0e2abbd276ae94790db404248d2ab2c5d01025b00b2e4f935b6f220e4`; 24 rondas efectivas, umbral 0.5. |
-| Durabilidad | Cuatro pruebas: persistir antes de delete, duplicado idempotente, cuarentena minimizada y fallo Blob sin ack. |
+| Durabilidad | Cinco pruebas: persistir antes de delete, duplicado idempotente, cuarentena minimizada, fallo Blob sin ack y publicación idempotente de la evidencia del baseline por la identidad del Job. |
 | Evidently | Ejecución real en Job Linux: reporte generado con `evidently==0.7.23`. |
-| Seguridad | Trivy 0.68.2, SBOM y VEX para ambos artefactos; nueve hallazgos idénticos, sin nuevos; gate individual aprobado. |
+| Seguridad | CI `49352708851`: Trivy, SBOM, VEX, inventario, excepción individual y reescaneo posterior a publicación correctos para ambos artefactos. |
 | Contenedor | Linux amd64, API y Job con `uid=10001`; imagen API 433,451,279 bytes y Job 588,103,650 bytes. |
 
 ## Incidente Docker Desktop
@@ -51,11 +53,36 @@ interno de Docker Desktop, no en DNS de Windows, WSL2 ni Docker Hub. No se
 cambió DNS, proxy, firewall ni configuración global. El procedimiento seguro
 está en `docs/operations/phase_6_docker_desktop_recovery.md`.
 
+## Publicación y bloqueo de despliegue del Job
+
+El commit `29336ab0513d3cc86a677b28e2b6261936265adf` publicó y atestó:
+
+- API: `sha256:be5ffc7b2e2ffe8881e6a634d2f20c486120b710c5f8f6e748e45b8d9efa7ad1`.
+- Monitoring Job: `sha256:511f15992d360b0c61f31eb0fdc0f6e3a48b98ca30030f614765ca498bffabf5`.
+
+`gh attestation verify` pasó independientemente para ambos digests y el CI
+terminó con éxito. El `what-if` no mostró reemplazos ni eliminaciones. Sin
+embargo, la creación manual autorizada `phase6-monitoring-job-manual` terminó
+en `Failed` a las 18:06:50 UTC con
+`ExpressEnvironmentResourceNotSupported`: el entorno
+`fdmlop-aca-env` es Express y Azure no admite `Microsoft.App/jobs` allí. La
+consulta posterior confirmó que `fdmlop-monitoring-job` no existe; por tanto
+tampoco se creó su asignación RBAC dependiente. La API Fase 5 no fue modificada
+ni recibió identidad/configuración de Queue, y no existe cron activo.
+
+La evidencia del baseline quedó implementada para que la identidad del Job la
+suba de modo idempotente al primer run; no se concedió acceso humano al plano de
+datos ni se usaron claves/SAS. Falta autorización para escoger una alternativa
+material: crear un entorno ACA estándar adicional compatible con Jobs, o usar
+otro ejecutor programado. No se debe asumir esa creación ni su coste.
+
 ## Riesgos pendientes y punto de autorización
 
 Los ocho High de Bookworm mantienen excepciones individuales de riesgo bajo
 hasta 2027-01-12; el Critical de zlib está cubierto sólo por VEX verificable.
-No hay atestación de un digest remoto porque no se publicó ninguna imagen de
-Fase 6. Falta únicamente la autorización para el siguiente control remoto:
-validación Bicep/what-if y, si procede, creación de Storage, RBAC y Job. No se
-ha iniciado esa actividad.
+Los ocho High de Bookworm conservan las excepciones individuales vigentes hasta
+2027-01-12 y el Critical de zlib está cubierto sólo por VEX verificable. La
+publicación y sus atestaciones ya son reales, pero el Job y la evidencia Azure
+Queue→Blob→Evidently siguen bloqueados por la incompatibilidad del entorno
+Express. El siguiente paso requiere una decisión explícita de arquitectura y
+coste; Fase 6 no está cerrada.

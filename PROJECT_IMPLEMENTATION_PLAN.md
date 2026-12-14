@@ -65,10 +65,13 @@ La fundación aprobada se creó el 14 de diciembre de 2026: Storage GPv2 LRS,
 Queue, dos contenedores, lifecycle, dos managed identities y RBAC de datos
 mínimo. El what-if no mostró eliminaciones ni reemplazos; las cuatro
 asignaciones RBAC fueron dependencias no analizables hasta crear las
-identidades y se verificaron después. El siguiente hito es publicar las dos
-imágenes tras CI, verificar sus atestaciones, cargar evidencia del baseline,
-crear/validar el Job y finalmente desplegar la revisión API por digest. No se
-activa el deploy por push: requiere `workflow_dispatch` con SHA validado.
+identidades y se verificaron después. El CI `49352708851` publicó, reescaneó y
+atestó los dos digests de `29336ab`. El intento de creación del Job manual no
+creó recursos: ARM lo rechazó con `ExpressEnvironmentResourceNotSupported`
+porque `fdmlop-aca-env` es Express. El siguiente hito requiere autorización
+para una alternativa compatible (por ejemplo, un entorno ACA estándar
+adicional); no se actualiza la API ni se activa el deploy por push mientras
+tanto.
 
 ## Acompañamiento didáctico
 

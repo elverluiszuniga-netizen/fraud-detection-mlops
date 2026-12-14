@@ -4,10 +4,12 @@
 
 Diseño aprobado e implementación local validada el 14 de diciembre de 2026.
 Se implementaron la proyección minimizada, el consumidor *at-least-once*, el
-baseline compacto, la metodología estadística, Bicep y el stack Compose. Los
-gates locales de ambas imágenes terminaron, pero aún no se han creado recursos,
-registrado proveedores ni publicado imágenes Azure/GHCR. El `what-if` y el
-despliegue requieren una autorización posterior.
+baseline compacto, la metodología estadística, Bicep y el stack Compose. La
+fundación Storage/RBAC y los dos digests atestados ya existen. El intento
+controlado de crear el Job falló porque `fdmlop-aca-env` es un ACA Express
+Environment y Azure no admite Jobs en ese tipo de entorno. No se actualizó la
+API, no existe Job ni schedule, y se requiere autorización para una alternativa
+compatible antes de continuar.
 
 ## Arquitectura recomendada
 

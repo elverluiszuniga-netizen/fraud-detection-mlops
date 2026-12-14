@@ -1,6 +1,12 @@
 # Fase 5 — Diseño Azure y validación previa al despliegue
 
-## Estado y límite de autorización
+> **Actualización de implementación — 13 de diciembre de 2026.** La sección
+> inicial conserva el diseño previo como trazabilidad. Fue sustituido por la
+> implementación autorizada: Brazil South, Container Apps Consumption, Bicep,
+> presupuesto USD 5, OIDC y CD. El informe verificable es
+> [PHASE_5_IMPLEMENTATION_REPORT.md](PHASE_5_IMPLEMENTATION_REPORT.md).
+
+## Estado y límite de autorización (histórico, sustituido)
 
 Diseño e IaC local preparados; la sesión Azure CLI fue autenticada por el
 propietario y se realizaron consultas de sólo lectura. No se crearon recursos,

@@ -98,12 +98,27 @@ Respuesta representativa:
 | `POST /predict` | Valida y puntúa una transacción | 200, 422, 503 o 500 seguro |
 | `GET /health` | Liveness del proceso | 200 incluso si el modelo no está listo |
 | `GET /ready` | Readiness del champion validado | 200 o 503 |
-| `GET /metrics` | Métricas Prometheus | Texto Prometheus |
+| `GET /metrics` | Métricas Prometheus | Bearer token: 401 ausente, 403 inválido, 200 autorizado |
 | `GET /docs` | Swagger UI | 200 |
 
 Los errores devuelven un `request_id`, sin stack traces, rutas locales ni payload de entrada. Los logs JSON incluyen solamente timestamp, nivel, ruta, método, estado, duración y ese identificador. No incluyen saldos, nombres de cuenta ni identificadores de cliente.
 
-`/metrics` expone solicitudes y latencia por método, ruta y estado, latencia de inferencia, predicciones por clase y errores de inferencia. También registra los colectores de proceso que la plataforma soporte. En Windows, `prometheus-client` no publica todas las métricas de proceso, por lo que CPU y RSS se verificarán en Linux durante Docker.
+`/metrics` expone solicitudes y latencia por método, ruta y estado, latencia de inferencia, predicciones por clase y errores de inferencia. Requiere `METRICS_BEARER_TOKEN`; si no se configura, devuelve 503 de forma segura. Nunca copie el valor del token en comandos, Git, logs o documentación. También registra los colectores de proceso que la plataforma soporte. En Windows, `prometheus-client` no publica todas las métricas de proceso, por lo que CPU y RSS se verificarán en Linux durante Docker.
+
+El cuerpo HTTP se limita por defecto a 64 KiB mediante middleware ASGI. El límite cuenta cuerpos fragmentados y no confía sólo en `Content-Length`; una solicitud excesiva devuelve 413 antes de llegar al contrato de predicción.
+
+## Despliegue Azure de Fase 5
+
+La API está desplegada en Azure Container Apps Consumption, Brazil South:
+<https://fdmlop-fraud-api.agreeablerock-d29f20a9.brazilsouth.azurecontainerapps.io>.
+La infraestructura declarativa está en `infra/azure/`; el estado, los límites y
+las mediciones reales están en [el informe de Fase 5](PHASE_5_IMPLEMENTATION_REPORT.md).
+
+GitHub Actions ejecuta CD sólo después de CI exitoso en `main`: resuelve el
+digest, verifica la atestación, autentica con OIDC de mínimo privilegio y prueba
+la revisión. El token de métricas se mantiene en el GitHub Environment
+`azure-production` y en el secreto de Container Apps. Véase la [guía de
+operación](docs/operations/phase_5_azure_operations.md) para rotación y rollback.
 
 ## Validación local
 
@@ -147,4 +162,9 @@ La validación de seguridad de Fase 4 midió 405.30 MiB y 4.721 s hasta `/ready`
 
 ## Límites vigentes
 
-La API no incluye autenticación, cuotas, almacenamiento de tráfico, Evidently, Prometheus/Grafana ni despliegue. CI/CD y GHCR público ya están implementados; la imagen vigente fue validada anónimamente por digest en Linux amd64. La operación cloud y la observabilidad completa corresponden a fases posteriores.
+La API no autentica `/predict` para conservar la evaluación académica; sólo
+`/metrics` está protegido. No existe rate limiting distribuido, WAF,
+almacenamiento de tráfico, Evidently, Prometheus/Grafana persistentes ni
+monitoring de drift. CI/CD, GHCR y la operación cloud básica están implementados;
+la observabilidad y gobernanza de datos pertenecen a Fase 6 y requieren otra
+autorización.

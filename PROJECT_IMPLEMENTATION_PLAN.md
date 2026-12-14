@@ -30,7 +30,7 @@ Meta interna: viernes 11 de diciembre de 2026 (Lima). Fases 0–7 prioritarias. 
 3. Portar contrato de features con fixtures, preservar exactitud de metadata, preparar interfaz CLI de entrenamiento opt-in con outputs aislados y dejar prueba de que no afecta el champion.
 4. Documentar comandos reproducibles, mapa de archivos y troubleshooting inicial. Cerrar F1 con comprobación de hashes, lint, pruebas y lectura de contrato. La creación de remotos, commits, publicación y gasto se gestiona cuando se autorice el alcance aplicable.
 
-## Estado tras Fase 4 y siguiente autorización
+## Estado tras Fase 4 y siguiente autorización (histórico)
 
 Fases 1–4 están cerradas. Fase 4 dejó una imagen pública por digest, SBOM,
 atestación, escaneo Trivy, VEX verificable, excepciones individuales con
@@ -48,6 +48,16 @@ desplegar digest atestado sin tráfico,
 ejecutar smoke/paridad, promover gradualmente, medir coste/arranque y ensayar
 rollback. Ningún recurso, contrato ni facturación cloud se inicia sin
 autorización humana.
+
+## Estado tras Fase 5
+
+Fase 5 está cerrada. La API se desplegó en Azure Container Apps Consumption en
+Brazil South con escala 0–1, 0.5 vCPU/1 GiB, presupuesto USD 5, OIDC de mínimo
+privilegio y CD por digest atestado. Se ejecutaron validaciones HTTPS, paridad,
+protección de métricas, límite 413, métricas de plataforma, escala a cero, cold
+start y rollback a un digest seguro. La Fase 6 sigue bloqueada hasta una
+autorización separada para datos reales minimizados, almacenamiento, Evidently y
+observabilidad persistente.
 
 ## Acompañamiento didáctico
 

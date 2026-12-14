@@ -56,3 +56,12 @@ por Fase 4. La evidencia remota está en la ejecución verde
 | R07 | Cumplido | Imagen Linux amd64 publicada en GHCR por digest, SBOM, atestación, pull anónimo y ejecución funcional/paridad posteriores a la auditoría. |
 | R08 | Preparación validada; ejecución pendiente | Azure for Students activa y Owner verificados en lectura; Bicep compilado. `Microsoft.App` sigue sin registrar, y aún se requieren región/capacidad, presupuesto, autorización de Fase 5 y despliegue HTTPS externo. |
 | R09–R13 | Pendiente | Permanecen fuera del alcance de Fase 4. |
+
+## Avance verificado en Fase 5
+
+| Requisito | Estado | Evidencia verificada |
+|---|---|---|
+| R08 | Cumplido para Fase 5 | HTTPS público ACA, `/predict` JSON, digest inmutable, OIDC, CI/CD y rollback seguro. Ver [informe](PHASE_5_IMPLEMENTATION_REPORT.md). |
+| R01 | Parcial | Infraestructura Bicep, workflow CD y documentación operativa versionados; falta release académico final. |
+| R06 | Cumplido para Fase 5 | CI `49200810006` y CD `49201179826` verdes; atestación, gate y despliegue por digest ejecutados. |
+| R09–R13 | Pendiente | Fase 6 define observabilidad, Evidently y retención; Fase 7 cierra modelo/entrega. |

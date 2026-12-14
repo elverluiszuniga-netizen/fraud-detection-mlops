@@ -161,6 +161,13 @@ def test_health_ready_docs_and_metrics(api: FastAPI) -> None:
     }
     assert request(api, "GET", "/ready").json()["status"] == "ready"
     assert request(api, "GET", "/docs").status_code == 200
+    monitor = request(api, "GET", "/monitor")
+    assert monitor.status_code == 200
+    assert monitor.json() == {
+        "capture_state": "not_configured",
+        "statistical_monitoring": "local_validated_not_continuous",
+        "data_scope": "minimized monitoring-event/v1; no customer identifiers",
+    }
 
     prediction = request(api, "POST", "/predict", json=payload()).json()
     metrics = request(

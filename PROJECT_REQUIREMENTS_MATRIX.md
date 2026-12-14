@@ -18,6 +18,28 @@ Requisitos consolidados del PDF oficial (P, páginas según el visor), de la act
 | R12 | T4, S | Model Card con uso, límites, equidad donde sea evaluable y reproducibilidad | Model Card con limitaciones del simulador, explicación de ausencia de grupos aptos y linaje | 7 |
 | R13 | P3, T5 | Classroom y envío de repo/servicio al docente, evidencia real en README y congelación final | Registro de entrega, URLs públicas, capturas CI/Grafana/Evidently, release final y SHA de referencia | 7 |
 
+## Estado de preparación académica — 14 de diciembre de 2026
+
+Esta sección prevalece sobre estados históricos de fases anteriores. Distingue
+evidencia local, remota y pendiente; no convierte trabajo planificado en un
+requisito cumplido.
+
+| Requisito | Estado actual | Evidencia y límite transparente |
+|---|---|---|
+| R01 | Parcial | Repositorio y `main` públicos; falta tag/release académico final autorizado. |
+| R02 | Parcial | README, contrato, diagramas, URL HTTPS y predicción pública verificada; conclusiones de entrega aún dependen del commit/publicación final. |
+| R03 | Parcial | Champion UBJ íntegro, CLI/paridad y manifiesto; queda decisión docente si exige extensión `.pkl`. |
+| R04 | Cumplido localmente | Corte histórico/producción 400/401 y baseline versionado; replay no equivale a producción. |
+| R05 | Cumplido | Python 3.14.5, `uv.lock`, requisitos exportados y ejecución Linux ya evidenciada. |
+| R06 | Cumplido para CI | Checks, seguridad, SBOM/VEX/atestación y CD manual por digest; no se ejecuta un despliegue por push. |
+| R07 | Cumplido | Imagen Linux amd64 publicada por digest, pull/análisis previos, usuario no root y paridad documentada. |
+| R08 | Cumplido | API Azure HTTPS disponible; el 14-dic `POST /predict` respondió 200 sobre dato sintético. |
+| R09 | Parcial | `/metrics` protegido y stack local Prometheus/Grafana con target UP, requests, latencia, CPU/RAM. `/monitor` está probado localmente, pero la revisión Azure vigente aún devuelve 404; no existe monitoreo cloud continuo. |
+| R10 | Parcial | Evidently 0.7.23 y reglas de drift validados localmente con baseline/replay controlado; falta Job Azure, reporte Blob y ventana de tráfico real. |
+| R11 | Parcial | Manifiesto conserva IDs MLflow; disponibilidad remota DagsHub no fue revalidada. |
+| R12 | Parcial | [MODEL_CARD.md](MODEL_CARD.md) agregado con linaje, límites y equidad; requiere revisión final docente. |
+| R13 | Pendiente | Falta autorización para publicar cambios finales, crear tag/release y enviar por el canal docente. |
+
 ## Consultas al docente
 
 - Fecha y cierre. El PDF indica sábado 12 de diciembre de 2026 y dos semanas. El TXT indica viernes 12, 11:59 p. m. y dos semanas y media. El calendario confirma viernes 11 y sábado 12. La meta interna es viernes 11 de diciembre de 2026, Lima. Confirmar hora, timezone, canal, congelación y criterio respecto al último commit del día 12. Preparar Classroom más correo o WhatsApp para cumplir ambas fuentes.

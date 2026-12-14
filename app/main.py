@@ -28,6 +28,7 @@ from app.fraud.monitoring import build_monitoring_event
 from app.fraud.predictor import FraudPredictor
 from app.fraud.schemas import (
     ErrorResponse,
+    MonitoringStatus,
     PredictionResponse,
     ServiceStatus,
     TransactionRequest,
@@ -156,6 +157,16 @@ def create_app(
         return Response(
             content=generate_latest(request.app.state.metrics.registry),
             media_type=CONTENT_TYPE_LATEST,
+        )
+
+    @app.get("/monitor", response_model=MonitoringStatus, tags=["Operations"])
+    def monitor(request: Request) -> MonitoringStatus:
+        """Expose safe monitoring state without events, credentials, or customer data."""
+        capture_enabled = request.app.state.monitoring_settings.enabled
+        return MonitoringStatus(
+            capture_state="configured" if capture_enabled else "not_configured",
+            statistical_monitoring="local_validated_not_continuous",
+            data_scope="minimized monitoring-event/v1; no customer identifiers",
         )
 
     @app.post(

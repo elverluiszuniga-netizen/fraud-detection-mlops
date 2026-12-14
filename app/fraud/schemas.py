@@ -59,6 +59,14 @@ class ServiceStatus(BaseModel):
     model_version: str | None = None
 
 
+class MonitoringStatus(BaseModel):
+    """Safe operational state for the academic monitoring demonstration."""
+
+    capture_state: str
+    statistical_monitoring: str
+    data_scope: str
+
+
 class ErrorResponse(BaseModel):
     """Safe, stable error payload without implementation details."""
 

@@ -6,6 +6,21 @@ Servicio local de inferencia para el champion XGBoost de fraude PaySim. El artef
 
 Repositorio público: <https://github.com/elverluiszuniga-netizen/fraud-detection-mlops>
 
+## Entrega académica — estado verificable
+
+- Repositorio: <https://github.com/elverluiszuniga-netizen/fraud-detection-mlops>
+- API HTTPS: <https://fdmlop-fraud-api.agreeablerock-d29f20a9.brazilsouth.azurecontainerapps.io/docs>
+- CI/CD: <https://github.com/elverluiszuniga-netizen/fraud-detection-mlops/actions>
+- [Model Card](MODEL_CARD.md) y [matriz de requisitos](PROJECT_REQUIREMENTS_MATRIX.md).
+
+El 14 de diciembre de 2026 (Lima), `/health`, `/ready`, `/docs` y
+`/openapi.json` respondieron `200`; un `POST /predict` sintético respondió
+`200` con score `0.8839432597160339`, clase `true` y umbral `0.5`. `/metrics`
+respondió `401` sin credencial, como corresponde. La versión académica local
+incorpora `GET /monitor`; la revisión Azure publicada todavía responde `404`
+hasta que se autorice publicar y desplegar el commit final. No se oculta esa
+diferencia.
+
 ## Integración continua y versionado
 
 ```mermaid
@@ -99,6 +114,7 @@ Respuesta representativa:
 | `GET /health` | Liveness del proceso | 200 incluso si el modelo no está listo |
 | `GET /ready` | Readiness del champion validado | 200 o 503 |
 | `GET /metrics` | Métricas Prometheus | Bearer token: 401 ausente, 403 inválido, 200 autorizado |
+| `GET /monitor` | Estado seguro de captura y estadística | 200; no retorna eventos, clientes, tokens ni reportes internos |
 | `GET /docs` | Swagger UI | 200 |
 
 Los errores devuelven un `request_id`, sin stack traces, rutas locales ni payload de entrada. Los logs JSON incluyen solamente timestamp, nivel, ruta, método, estado, duración y ese identificador. No incluyen saldos, nombres de cuenta ni identificadores de cliente.
@@ -114,9 +130,10 @@ La API está desplegada en Azure Container Apps Consumption, Brazil South:
 La infraestructura declarativa está en `infra/azure/`; el estado, los límites y
 las mediciones reales están en [el informe de Fase 5](PHASE_5_IMPLEMENTATION_REPORT.md).
 
-GitHub Actions ejecuta CD sólo después de CI exitoso en `main`: resuelve el
-digest, verifica la atestación, autentica con OIDC de mínimo privilegio y prueba
-la revisión. El token de métricas se mantiene en el GitHub Environment
+GitHub Actions deja CD como operación **manual** (`workflow_dispatch`) después
+de un CI exitoso: resuelve el digest, verifica la atestación, autentica con OIDC
+de mínimo privilegio y prueba la revisión. Un push no despliega Azure. El token
+de métricas se mantiene en el GitHub Environment
 `azure-production` y en el secreto de Container Apps. Véase la [guía de
 operación](docs/operations/phase_5_azure_operations.md) para rotación y rollback.
 
@@ -161,6 +178,20 @@ docker stop fraud-api
 La validación de seguridad de Fase 4 midió 405.30 MiB y 4.721 s hasta `/ready`, con Docker Desktop Linux amd64 y una imagen recién iniciada. Los siete fixtures conservaron paridad con tolerancia `1e-7`; además se validaron TLS con CA, healthcheck sano, usuario `appuser`, hash del champion, 24 rondas y umbral 0.5.
 
 ## Fase 6: captura durable y monitoreo local
+
+```mermaid
+flowchart LR
+    Client[Cliente] --> AzureAPI[FastAPI en ACA Express]
+    AzureAPI --> Metrics[/metrics protegido]
+    Metrics --> LocalProm[Prometheus local]
+    LocalProm --> LocalGrafana[Grafana local]
+    AzureAPI -. evento minimizado, pendiente .-> Queue[Azure Queue]
+    Queue -. Job no continuo .-> Evidently[Evidently + Blob]
+```
+
+El diagrama separa la evidencia local validada de la arquitectura continua aún
+pendiente: Prometheus y Grafana fueron ejecutados localmente; el Job de Azure no
+se presenta como activo.
 
 La API puede publicar un evento minimizado `monitoring-event/v1` después de una
 predicción exitosa cuando se configura `MONITORING_QUEUE_URL`. El evento no
@@ -231,6 +262,26 @@ sin modificar DNS, proxy o firewall globales, está en la [guía operativa de
 Fase 6](docs/operations/phase_6_docker_desktop_recovery.md). La evidencia de
 seguridad, sus ocho excepciones individuales hasta 2027-01-12 y el VEX de
 MiniZip se documentan en [la revalidación de seguridad](docs/security/phase_6_security_revalidation.md).
+
+### Evidencia local de observabilidad
+
+La demostración académica se ejecutó localmente el 14 de diciembre de 2026 con
+tráfico sintético, no con datos de producción. Prometheus mostró el target
+`fraud-api-local` en estado `UP` y el scrape autenticado de `api:8000/metrics`;
+véase [captura real](docs/evidence/phase6_prometheus_target_local.png). Tras
+25 `POST /predict` sintéticos, Prometheus devolvió 29 solicitudes acumuladas,
+p95 HTTP de `0.00475 s`, RSS de `193,388,544 bytes` y tasa CPU de `0.00715`
+segundos/segundo. Docker observó API `158.3 MiB`, Prometheus `37.34 MiB` y
+Grafana `462.7 MiB`; Grafana 13.3.2 respondió `database: ok`
+([captura](docs/evidence/phase6_grafana_health_local.png)).
+
+Evidently 0.7.23 y las reglas estadísticas se validaron localmente con
+baseline versionado y replay identificado. El [reporte HTML](docs/evidence/phase6_evidently_local.html)
+y su [captura](docs/evidence/phase6_evidently_local.png) corresponden a un
+desplazamiento sintético controlado, no a producción. El monitoreo estadístico
+continuo en Azure permanece pendiente: la API principal está en ACA Express,
+que no admite Container Apps Jobs. No se presenta el Job ni
+Prometheus/Grafana permanentes como evidencia de producción.
 
 ## Límites vigentes
 

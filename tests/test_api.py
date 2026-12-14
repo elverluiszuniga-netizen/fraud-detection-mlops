@@ -11,12 +11,25 @@ import pytest
 from fastapi import FastAPI
 
 from app.core.http_security import HttpSecuritySettings
+from app.core.monitoring_events import MonitoringCaptureSettings
 from app.fraud.predictor import FraudPredictor
 from app.main import app as production_app
 from app.main import create_app
 
 METRICS_TOKEN = "test-metrics-token"
 REQUEST_BODY_LIMIT = 256
+
+
+class RecordingMonitoringPublisher:
+    """In-memory test double that never touches durable infrastructure."""
+
+    def __init__(self, acknowledged: bool = True) -> None:
+        self.acknowledged = acknowledged
+        self.events: list[dict[str, object]] = []
+
+    def publish(self, event: dict[str, object]) -> bool:
+        self.events.append(event)
+        return self.acknowledged
 
 
 @pytest.fixture(scope="module")
@@ -275,6 +288,82 @@ def test_concurrent_predictions_preserve_the_response_contract(api: FastAPI) -> 
 
     assert [response.status_code for response in responses] == [200, 200, 200, 200]
     assert len({response.json()["fraud_probability"] for response in responses}) == 1
+
+
+def test_monitoring_capture_excludes_destination_and_records_acknowledgment(
+    predictor: FraudPredictor,
+) -> None:
+    publisher = RecordingMonitoringPublisher()
+    monitoring_api = create_app(
+        lambda: predictor,
+        HttpSecuritySettings(
+            metrics_bearer_token=METRICS_TOKEN, max_request_body_bytes=256
+        ),
+        MonitoringCaptureSettings(
+            queue_url="https://example.queue.core.windows.net/monitoring-events",
+            deployment_id="test-deployment",
+            timeout_seconds=1,
+            attempts=1,
+        ),
+        publisher,
+    )
+
+    response = request(monitoring_api, "POST", "/predict", json=payload())
+
+    assert response.status_code == 200
+    assert len(publisher.events) == 1
+    event = publisher.events[0]
+    assert "nameDest" not in event
+    assert event["schema_version"] == "monitoring-event/v1"
+    assert event["event_id"] == response.json()["request_id"]
+    assert event["deployment_id"] == "test-deployment"
+    assert (
+        event["model_sha256"]
+        == "44a20bc0e2abbd276ae94790db404248d2ab2c5d01025b00b2e4f935b6f220e4"
+    )
+    assert event["fraud_probability"] == response.json()["fraud_probability"]
+    assert (
+        'fraud_api_monitoring_capture_events_total{outcome="accepted"} 1.0'
+        in request(
+            monitoring_api,
+            "GET",
+            "/metrics",
+            headers={"authorization": f"Bearer {METRICS_TOKEN}"},
+        ).text
+    )
+
+
+def test_monitoring_capture_failure_preserves_prediction_availability(
+    predictor: FraudPredictor,
+) -> None:
+    publisher = RecordingMonitoringPublisher(acknowledged=False)
+    monitoring_api = create_app(
+        lambda: predictor,
+        HttpSecuritySettings(
+            metrics_bearer_token=METRICS_TOKEN, max_request_body_bytes=256
+        ),
+        MonitoringCaptureSettings(
+            queue_url="https://example.queue.core.windows.net/monitoring-events",
+            deployment_id="test-deployment",
+            timeout_seconds=1,
+            attempts=1,
+        ),
+        publisher,
+    )
+
+    response = request(monitoring_api, "POST", "/predict", json=payload())
+
+    assert response.status_code == 200
+    assert len(publisher.events) == 1
+    assert (
+        'fraud_api_monitoring_capture_events_total{outcome="failed"} 1.0'
+        in request(
+            monitoring_api,
+            "GET",
+            "/metrics",
+            headers={"authorization": f"Bearer {METRICS_TOKEN}"},
+        ).text
+    )
 
 
 def unavailable_predictor() -> None:

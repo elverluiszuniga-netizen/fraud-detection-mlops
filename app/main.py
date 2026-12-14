@@ -19,6 +19,12 @@ from app.core.http_security import (
 )
 from app.core.logging import configure_logging
 from app.core.metrics import ApiMetrics
+from app.core.monitoring_events import (
+    MonitoringCaptureSettings,
+    MonitoringEventPublisher,
+    create_monitoring_event_publisher,
+)
+from app.fraud.monitoring import build_monitoring_event
 from app.fraud.predictor import FraudPredictor
 from app.fraud.schemas import (
     ErrorResponse,
@@ -76,11 +82,16 @@ def _error_response(request: Request, status_code: int, detail: str) -> JSONResp
 def create_app(
     predictor_factory: PredictorFactory = FraudPredictor,
     security_settings: HttpSecuritySettings | None = None,
+    monitoring_settings: MonitoringCaptureSettings | None = None,
+    monitoring_publisher: MonitoringEventPublisher | None = None,
 ) -> FastAPI:
     """Build an application that initializes the champion once per process."""
     logger = configure_logging()
     resolved_security_settings = (
         security_settings or HttpSecuritySettings.from_environment()
+    )
+    resolved_monitoring_settings = (
+        monitoring_settings or MonitoringCaptureSettings.from_environment()
     )
 
     app = FastAPI(
@@ -91,6 +102,11 @@ def create_app(
     app.state.metrics = ApiMetrics()
     app.state.logger = logger
     app.state.http_security = resolved_security_settings
+    app.state.monitoring_settings = resolved_monitoring_settings
+    app.state.monitoring_publisher = (
+        monitoring_publisher
+        or create_monitoring_event_publisher(resolved_monitoring_settings)
+    )
     app.state.predictor = None
     app.state.startup_error = False
     try:
@@ -172,6 +188,13 @@ def create_app(
             return _error_response(request, 500, "Inference failed")
         classification = bool(prediction["prediction"])
         request.app.state.metrics.predictions.labels(str(classification).lower()).inc()
+        _capture_monitoring_event(
+            request,
+            transaction,
+            score=float(prediction["score"]),
+            is_fraud=classification,
+            model_version=predictor.model_version,
+        )
         return PredictionResponse(
             fraud_probability=float(prediction["score"]),
             is_fraud=classification,
@@ -181,6 +204,42 @@ def create_app(
         )
 
     return app
+
+
+def _capture_monitoring_event(
+    request: Request,
+    transaction: TransactionRequest,
+    *,
+    score: float,
+    is_fraud: bool,
+    model_version: str,
+) -> None:
+    """Attempt capture after scoring without changing the inference availability contract."""
+    settings: MonitoringCaptureSettings = request.app.state.monitoring_settings
+    if not settings.enabled:
+        return
+    metrics: ApiMetrics = request.app.state.metrics
+    try:
+        with metrics.monitoring_capture_latency.time():
+            event = build_monitoring_event(
+                transaction,
+                event_id=request.state.request_id,
+                score=score,
+                is_fraud=is_fraud,
+                threshold=0.5,
+                model_version=model_version,
+                deployment_id=settings.deployment_id,
+            )
+            acknowledged = request.app.state.monitoring_publisher.publish(event)
+    except Exception:
+        acknowledged = False
+    outcome = "accepted" if acknowledged else "failed"
+    metrics.monitoring_capture.labels(outcome).inc()
+    if not acknowledged:
+        request.app.state.logger.warning(
+            "monitoring_capture_failed",
+            extra={"request_id": request.state.request_id},
+        )
 
 
 app = create_app()

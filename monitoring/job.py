@@ -1,0 +1,40 @@
+"""Entrypoint for the scheduled monitoring consumer job."""
+
+import os
+import uuid
+from pathlib import Path
+
+from monitoring.report import evaluate_window
+from monitoring.storage import AzureMonitoringStorage
+
+
+def main() -> None:
+    """Consume a bounded batch; a future statistical stage reads persisted windows."""
+    storage = AzureMonitoringStorage(
+        queue_url=os.environ["MONITORING_QUEUE_URL"],
+        blob_service_url=os.environ["MONITORING_BLOB_SERVICE_URL"],
+        events_container=os.environ.get(
+            "MONITORING_EVENTS_CONTAINER", "monitoring-events"
+        ),
+        reports_container=os.environ.get(
+            "MONITORING_REPORTS_CONTAINER", "monitoring-reports"
+        ),
+    )
+    maximum_messages = int(os.environ.get("MONITORING_MAX_MESSAGES", "1000"))
+    if not 1 <= maximum_messages <= 1000:
+        raise ValueError("MONITORING_MAX_MESSAGES must be between 1 and 1000")
+    counts = storage.process(maximum_messages)
+    execution_id = os.environ.get("CONTAINER_APP_JOB_EXECUTION_NAME", str(uuid.uuid4()))
+    baseline_path = Path(
+        os.environ.get(
+            "MONITORING_BASELINE_PATH", "monitoring/baselines/fraud-v1/baseline.parquet"
+        )
+    )
+    events = storage.recent_events(maximum_events=10000)
+    report = evaluate_window(events, baseline_path, execution_id)
+    report["processing"] = counts
+    storage.write_report(execution_id, report)
+
+
+if __name__ == "__main__":
+    main()

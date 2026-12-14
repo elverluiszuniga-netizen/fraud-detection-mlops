@@ -1,7 +1,8 @@
 {
   "schema_version": 1,
   "artifact": {
-    "reference": "fraud-detection-mlops:bookworm-minimal",
+    "reference": "fraud-detection-mlops:phase6-api",
+    "local_image_id": "sha256:57d9390b17e823e2953b9fc6db20745b3da7cee0850d5aedd92b80c231dee4f6",
     "runtime_base": "debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e",
     "champion_sha256": "44a20bc0e2abbd276ae94790db404248d2ab2c5d01025b00b2e4f935b6f220e4",
     "inventory_sha256": "f7538a873306a10f9a9616577899a391b3628d5388189d9e092b52d19901d7af"

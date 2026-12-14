@@ -1,0 +1,46 @@
+# ADR 006 — Captura durable y despliegue secuenciado de monitoreo
+
+Fecha: 14 de diciembre de 2026. Estado: aceptada para Fase 6, pendiente de
+validación extremo a extremo y sin cierre de la fase.
+
+## Contexto
+
+La inferencia debe seguir disponible si la observabilidad falla. Se requiere
+retener el mínimo dato necesario, procesarlo fuera de la ruta HTTP, permitir
+reintentos y no introducir claves persistentes. La API existente permanece en
+Azure Container Apps Consumption con escala 0–1.
+
+## Decisión
+
+1. La API emite un evento allowlist después de responder una predicción y sólo
+   considera aceptado un evento cuando Azure Queue Storage acusa recibo. Antes
+   de ese acuse la captura es *best-effort*: no hay promesa de durabilidad ni
+   de entrega exactamente una vez.
+2. El Job consume Queue y persiste Blob antes de borrar el mensaje. Es
+   *at-least-once*; `event_id` y la ruta determinista hacen seguro un duplicado.
+3. Storage GPv2 Standard LRS usa TLS 1.2, cifrado Microsoft.Storage, acceso
+   anónimo y Shared Key deshabilitados. La red pública queda habilitada para
+   endpoints Azure, pero esto **no es aislamiento privado**: el acceso exige
+   Entra ID/RBAC y no hay acceso anónimo.
+4. Dos user-assigned managed identities separan el sender de Queue del
+   processor/escritor de Blob. Los roles están limitados a Queue o contenedor,
+   no a toda la cuenta.
+5. El despliegue se separa: primero `monitoring_foundation.bicep` crea
+   identidades, Storage y RBAC; sólo después de publicar digests atestados se
+   crean Job y revisión API. El workflow Azure es `workflow_dispatch` con SHA
+   explícito, no se activa automáticamente por cada push.
+
+## Consecuencias
+
+- Un fallo Storage no reduce la disponibilidad de `/predict`, pero puede perder
+  observabilidad antes de Queue. Para Credit Scoring/Pricing donde sea
+  inaceptable se requerirá un patrón transactional outbox o broker durable
+  adicional, sujeto a autorización de coste y arquitectura.
+- Queue y Blob permanecen accesibles por red pública autenticada. Private
+  Endpoints/VNet no se incorporan por no estar autorizados ni justificarse bajo
+  el presupuesto actual.
+- Evidently reporta drift de datos/scores; sin etiquetas reales maduras no
+  demuestra deterioro de desempeño ni activa reentrenamiento.
+- El baseline compacto viaja versionado en la imagen del Job y su manifiesto
+  mantiene trazabilidad. Una copia de evidencia puede guardarse en Blob sin
+  convertir el replay histórico en tráfico real.

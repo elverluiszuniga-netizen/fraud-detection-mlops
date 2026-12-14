@@ -160,11 +160,76 @@ docker stop fraud-api
 
 La validación de seguridad de Fase 4 midió 405.30 MiB y 4.721 s hasta `/ready`, con Docker Desktop Linux amd64 y una imagen recién iniciada. Los siete fixtures conservaron paridad con tolerancia `1e-7`; además se validaron TLS con CA, healthcheck sano, usuario `appuser`, hash del champion, 24 rondas y umbral 0.5.
 
+## Fase 6: captura durable y monitoreo local
+
+La API puede publicar un evento minimizado `monitoring-event/v1` después de una
+predicción exitosa cuando se configura `MONITORING_QUEUE_URL`. El evento no
+incluye `nameDest`, payloads ni identificadores de cuenta. Incluye únicamente
+features permitidas, score, clase, umbral fijo 0.5, SHA del champion, digest de
+despliegue, UUID técnico y timestamp UTC. Si Storage no confirma la cola dentro
+del timeout, la respuesta de inferencia se conserva: la métrica
+`fraud_api_monitoring_capture_events_total{outcome="failed"}` registra la
+pérdida de observabilidad. Esto es *best effort* del productor; no es una
+garantía de cero pérdidas.
+
+El consumidor independiente usa entrega *at-least-once*: persiste primero un
+Blob con ruta determinista por `event_id` y sólo después elimina el mensaje. Un
+Blob ya existente equivale a duplicado seguro; una interrupción entre ambos
+pasos puede repetir el mensaje, nunca se declara *exactly-once*. Eventos que no
+cumplen el allowlist se ponen en cuarentena sin retener su payload. Los reportes
+separan `insufficient_data`, `normal`, `warning` y `critical`; no calculan
+calidad predictiva hasta disponer de etiquetas reales maduras.
+
+### Prometheus y Grafana reproducibles
+
+El stack local es un entregable funcional de aprendizaje; no mantiene el
+monitoreo cloud 24/7 y sus puertos sólo se enlazan a `127.0.0.1`. Requiere Docker
+Desktop Linux y secretos locales no versionados:
+
+```powershell
+New-Item -ItemType Directory monitoring/secrets -Force
+[guid]::NewGuid().ToString('N') | Set-Content monitoring/secrets/metrics_token.txt -NoNewline
+[guid]::NewGuid().ToString('N') | Set-Content monitoring/secrets/grafana_admin_password.txt -NoNewline
+$env:METRICS_TOKEN_FILE = (Resolve-Path monitoring/secrets/metrics_token.txt).Path
+$env:GRAFANA_ADMIN_PASSWORD_FILE = (Resolve-Path monitoring/secrets/grafana_admin_password.txt).Path
+docker compose --project-directory monitoring -f monitoring/compose.yaml up --build -d
+```
+
+Prometheus usa el archivo secreto como Bearer token, conserva TSDB en volumen y
+Grafana provisiona datasource y dashboard declarativamente. Verifique el
+scrape sin revelar el token y detenga el stack:
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:9090/api/v1/targets
+Invoke-RestMethod http://127.0.0.1:3000/api/health
+docker compose --project-directory monitoring -f monitoring/compose.yaml down
+```
+
+La imagen `monitoring-runtime` contiene Evidently y Blob Storage; la imagen
+`runtime` de inferencia no. Antes de publicar ambas, CI construye Linux amd64,
+ejecuta Ruff/Pytest, Trivy, SBOM, VEX, atestación y validación de digest. Las
+excepciones de seguridad son por artefacto: una imagen del Job no hereda la
+aceptación de la API.
+
+La fundación cloud de Fase 6 se aplica antes de publicar o actualizar cargas de
+trabajo mediante `infra/azure/monitoring_foundation.bicep`: crea identidades
+separadas, Storage Queue, Blob y RBAC de datos mínimo. El workflow de Azure no
+se activa por un `push`; exige `workflow_dispatch` con el SHA ya validado. Así
+la publicación no puede actualizar la API antes de que Queue y permisos estén
+disponibles. Storage requiere Entra ID y deshabilita acceso anónimo y Shared
+Key, pero usa endpoint público autenticado: no se presenta como red privada.
+
+El procedimiento reproducible para aislar un fallo de red de Docker Desktop,
+sin modificar DNS, proxy o firewall globales, está en la [guía operativa de
+Fase 6](docs/operations/phase_6_docker_desktop_recovery.md). La evidencia de
+seguridad, sus ocho excepciones individuales hasta 2027-01-12 y el VEX de
+MiniZip se documentan en [la revalidación de seguridad](docs/security/phase_6_security_revalidation.md).
+
 ## Límites vigentes
 
 La API no autentica `/predict` para conservar la evaluación académica; sólo
-`/metrics` está protegido. No existe rate limiting distribuido, WAF,
-almacenamiento de tráfico, Evidently, Prometheus/Grafana persistentes ni
-monitoring de drift. CI/CD, GHCR y la operación cloud básica están implementados;
-la observabilidad y gobernanza de datos pertenecen a Fase 6 y requieren otra
-autorización.
+`/metrics` está protegido. No existe rate limiting distribuido ni WAF. Azure
+Monitor completa métricas de plataforma; las alertas administradas y el
+alojamiento cloud permanente de Prometheus/Grafana requieren decisión posterior
+de coste. Consulte [la propuesta de Fase 6](PHASE_6_ARCHITECTURE_PROPOSAL.md)
+para alternativas, límites y metodología.

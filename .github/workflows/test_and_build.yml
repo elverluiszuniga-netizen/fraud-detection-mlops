@@ -20,6 +20,7 @@ env:
   PYTHON_VERSION: "3.14.5"
   UV_VERSION: "0.11.16"
   IMAGE_NAME: ghcr.io/${{ github.repository_owner }}/fraud-detection-mlops
+  MONITORING_IMAGE_NAME: ghcr.io/${{ github.repository_owner }}/fraud-detection-mlops-monitoring
   CHAMPION_SHA256: 44a20bc0e2abbd276ae94790db404248d2ab2c5d01025b00b2e4f935b6f220e4
 
 jobs:
@@ -47,8 +48,8 @@ jobs:
 
       - name: Check formatting and lint
         run: |
-          uv run ruff format --check app tests .github/scripts
-          uv run ruff check app tests .github/scripts
+          uv run ruff format --check app monitoring tests .github/scripts
+          uv run ruff check app monitoring tests .github/scripts
 
       - name: Run Python tests
         run: uv run pytest -q
@@ -63,6 +64,9 @@ jobs:
 
       - name: Build the runtime image
         run: docker build --platform linux/amd64 --target runtime --tag fraud-detection-mlops:ci .
+
+      - name: Build the isolated monitoring image
+        run: docker build --platform linux/amd64 --target monitoring-runtime --tag fraud-detection-mlops-monitoring:ci .
 
       # v0.36.0. Trivy reports every High/Critical finding; the next step
       # accepts only exact, time-bounded decisions tracked in source control.
@@ -85,6 +89,25 @@ jobs:
           output: runtime-sbom.cdx.json
           exit-code: "0"
 
+      - name: Scan the monitoring image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: fraud-detection-mlops-monitoring:ci
+          format: json
+          output: trivy-monitoring-report.json
+          exit-code: "0"
+          ignore-unfixed: false
+          severity: HIGH,CRITICAL
+          vuln-type: os,library
+
+      - name: Generate monitoring SBOM
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: fraud-detection-mlops-monitoring:ci
+          format: cyclonedx
+          output: monitoring-sbom.cdx.json
+          exit-code: "0"
+
       - name: Verify VEX, individual exceptions, and component inventory
         run: |
           inventory_sha256=$(docker run --rm --user root fraud-detection-mlops:ci sh -c "dpkg-query -W -f='\${binary:Package}\t\${Version}\n' | sort | sha256sum | cut -d ' ' -f1")
@@ -97,6 +120,18 @@ jobs:
             --volume "$PWD/.github/scripts:/checks:ro" \
             fraud-detection-mlops:ci /checks/verify_zlib_vex.py
 
+      - name: Verify monitoring image security decisions
+        run: |
+          inventory_sha256=$(docker run --rm --user root fraud-detection-mlops-monitoring:ci sh -c "dpkg-query -W -f='\${binary:Package}\t\${Version}\n' | sort | sha256sum | cut -d ' ' -f1")
+          uv run python .github/scripts/validate_security_exceptions.py \
+            --report trivy-monitoring-report.json \
+            --exceptions security/exceptions/bookworm-monitoring-job.json \
+            --vex security/vex/bookworm-monitoring-job.openvex.json \
+            --inventory-sha256 "$inventory_sha256"
+          docker run --rm --entrypoint python \
+            --volume "$PWD/.github/scripts:/checks:ro" \
+            fraud-detection-mlops-monitoring:ci /checks/verify_zlib_vex.py
+
       # v4.6.2. Keep the full report even when a security decision blocks.
       - name: Preserve full Trivy report
         if: always()
@@ -106,6 +141,8 @@ jobs:
           path: |
             trivy-report.json
             runtime-sbom.cdx.json
+            trivy-monitoring-report.json
+            monitoring-sbom.cdx.json
           if-no-files-found: error
           retention-days: 35
 
@@ -193,10 +230,34 @@ jobs:
           provenance: mode=max
           sbom: true
 
+      - name: Publish the isolated monitoring Job image
+        id: push_monitoring
+        uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83
+        with:
+          context: .
+          target: monitoring-runtime
+          platforms: linux/amd64
+          push: true
+          tags: ${{ env.MONITORING_IMAGE_NAME }}:sha-${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ github.sha }}
+            org.opencontainers.image.title=fraud-detection-mlops-monitoring
+          provenance: mode=max
+          sbom: true
+
       # v4.1.0. The package remains private; visibility is an explicit post-remediation decision.
       - name: Attest the published container digest
         uses: actions/attest@59d89421af93a897026c735860bf21b6eb4f7b26
         with:
           subject-name: ${{ env.IMAGE_NAME }}
           subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+
+      - name: Attest the published monitoring digest
+        uses: actions/attest@59d89421af93a897026c735860bf21b6eb4f7b26
+        with:
+          subject-name: ${{ env.MONITORING_IMAGE_NAME }}
+          subject-digest: ${{ steps.push_monitoring.outputs.digest }}
           push-to-registry: true

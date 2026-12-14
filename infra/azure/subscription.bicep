@@ -56,6 +56,12 @@ param maxReplicas int = 1
 @maxValue(1)
 param concurrentRequests int = 1
 
+@description('Creates only the approved durable-capture and monitoring resources.')
+param enableMonitoring bool = false
+
+@description('Immutable image digest for the isolated monitoring Job.')
+param monitoringJobImage string = ''
+
 var oidcIdentityName = '${namePrefix}-github-oidc'
 resource projectResourceGroup 'Microsoft.Resources/resourceGroups@2024-03-01' = {
   name: resourceGroupName
@@ -129,6 +135,54 @@ module inferenceService 'main.bicep' = {
     maxReplicas: maxReplicas
     concurrentRequests: concurrentRequests
     enableBlobStorage: false
+    enableMonitoring: enableMonitoring
+    monitoringQueueUrl: enableMonitoring ? monitoringStorage!.outputs.queueUrl : ''
+    deploymentId: containerImage
+    monitoringProducerIdentityResourceId: enableMonitoring ? monitoringProducerIdentity!.outputs.resourceId : ''
+  }
+}
+
+module monitoringProducerIdentity 'monitoring_identity.bicep' = if (enableMonitoring) {
+  name: 'monitoring-producer-identity-${uniqueString(projectResourceGroup.id)}'
+  scope: projectResourceGroup
+  params: {
+    identityName: '${namePrefix}-monitoring-producer'
+  }
+}
+
+module monitoringJobIdentity 'monitoring_identity.bicep' = if (enableMonitoring) {
+  name: 'monitoring-job-identity-${uniqueString(projectResourceGroup.id)}'
+  scope: projectResourceGroup
+  params: {
+    identityName: '${namePrefix}-monitoring-job'
+  }
+}
+
+module monitoringStorage 'monitoring_storage.bicep' = if (enableMonitoring) {
+  name: 'monitoring-storage-${uniqueString(projectResourceGroup.id)}'
+  scope: projectResourceGroup
+  params: {
+    location: location
+    namePrefix: namePrefix
+    apiPrincipalId: monitoringProducerIdentity!.outputs.principalId
+    jobPrincipalId: monitoringJobIdentity!.outputs.principalId
+  }
+}
+
+module monitoringJob 'monitoring_job.bicep' = if (enableMonitoring) {
+  name: 'monitoring-job-${uniqueString(projectResourceGroup.id)}'
+  scope: projectResourceGroup
+  params: {
+    location: location
+    namePrefix: namePrefix
+    managedEnvironmentId: inferenceService.outputs.managedEnvironmentId
+    jobImage: monitoringJobImage
+    queueUrl: monitoringStorage!.outputs.queueUrl
+    blobServiceUrl: monitoringStorage!.outputs.blobServiceUrl
+    eventsContainerName: monitoringStorage!.outputs.eventsContainerName
+    reportsContainerName: monitoringStorage!.outputs.reportsContainerName
+    monitoringIdentityResourceId: monitoringJobIdentity!.outputs.resourceId
+    deploymentPrincipalId: githubDeploymentIdentity.outputs.managedIdentityPrincipalId
   }
 }
 
@@ -138,3 +192,5 @@ output managedIdentityPrincipalId string = githubDeploymentIdentity.outputs.mana
 output githubFederatedCredentialName string = githubDeploymentIdentity.outputs.githubFederatedCredentialName
 output apiFqdn string = inferenceService.outputs.apiFqdn
 output deployedImage string = containerImage
+output monitoringStorageName string = enableMonitoring ? split(monitoringStorage!.outputs.blobServiceUrl, '.')[0] : ''
+output monitoringJobName string = enableMonitoring ? monitoringJob!.outputs.jobName : ''

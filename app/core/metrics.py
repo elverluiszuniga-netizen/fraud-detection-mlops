@@ -47,3 +47,14 @@ class ApiMetrics:
             "Inference errors that reached the business predictor.",
             registry=self.registry,
         )
+        self.monitoring_capture = Counter(
+            "fraud_api_monitoring_capture_events_total",
+            "Monitoring event capture attempts grouped by acknowledged outcome.",
+            ("outcome",),
+            registry=self.registry,
+        )
+        self.monitoring_capture_latency = Histogram(
+            "fraud_api_monitoring_capture_duration_seconds",
+            "Time spent attempting durable monitoring event capture.",
+            registry=self.registry,
+        )

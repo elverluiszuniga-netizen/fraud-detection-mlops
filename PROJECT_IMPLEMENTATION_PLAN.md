@@ -59,6 +59,17 @@ start y rollback a un digest seguro. La Fase 6 sigue bloqueada hasta una
 autorización separada para datos reales minimizados, almacenamiento, Evidently y
 observabilidad persistente.
 
+## Estado de Fase 6 — despliegue controlado en curso
+
+La fundación aprobada se creó el 14 de diciembre de 2026: Storage GPv2 LRS,
+Queue, dos contenedores, lifecycle, dos managed identities y RBAC de datos
+mínimo. El what-if no mostró eliminaciones ni reemplazos; las cuatro
+asignaciones RBAC fueron dependencias no analizables hasta crear las
+identidades y se verificaron después. El siguiente hito es publicar las dos
+imágenes tras CI, verificar sus atestaciones, cargar evidencia del baseline,
+crear/validar el Job y finalmente desplegar la revisión API por digest. No se
+activa el deploy por push: requiere `workflow_dispatch` con SHA validado.
+
 ## Acompañamiento didáctico
 
 Por fase, mantener una guía breve con propósito, archivo de entrada, flujo de datos, comandos manuales, salida esperada, diagnóstico de fallos reales y prueba de cierre. Vincular desde README y registrar decisiones de formato, umbral, despliegue y almacenamiento en `docs/decisions`. Las guías de adaptación cubrirán entradas conocidas al decidir, transformadores congelados, test de paridad, métricas, baseline y retorno del adaptador. Etiquetar documentación de diseño como propuesta y actualizar el tutorial al mismo tiempo que se verifica el componente real.

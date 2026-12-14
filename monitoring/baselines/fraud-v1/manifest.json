@@ -1,0 +1,72 @@
+{
+  "baseline_sha256": "6c5cbfe36c49c6128b3d3d761efb33e2d5b63447b642169301852f929e5805a5",
+  "champion": {
+    "effective_rounds": 24,
+    "model_sha256": "44a20bc0e2abbd276ae94790db404248d2ab2c5d01025b00b2e4f935b6f220e4",
+    "threshold": 0.5
+  },
+  "columns": [
+    "step",
+    "amount",
+    "oldbalanceOrg",
+    "oldbalanceDest",
+    "amount_to_oldbalanceOrg",
+    "orig_balance_zero",
+    "orig_balance_emptied",
+    "dest_is_merchant",
+    "type_CASH_IN",
+    "type_CASH_OUT",
+    "type_DEBIT",
+    "type_PAYMENT",
+    "type_TRANSFER",
+    "type_UNKNOWN",
+    "fraud_probability",
+    "is_fraud",
+    "historical_is_fraud"
+  ],
+  "limitations": [
+    "Historical PaySim replay is not live production traffic.",
+    "Uniform sampling preserves population prevalence but rare categories remain imprecise.",
+    "Step is retained for lineage and excluded from aggregate drift alerting."
+  ],
+  "population": {
+    "fraud_prevalence": 0.006490731249674247,
+    "numeric_means": {
+      "amount": 164898.32637891555,
+      "oldbalanceDest": 1184639.1929095539,
+      "oldbalanceOrg": 725014.6060106674
+    },
+    "rows": 575590,
+    "type_distribution": {
+      "CASH_IN": 0.222236314042982,
+      "CASH_OUT": 0.32906061606351744,
+      "DEBIT": 0.007498392953317465,
+      "PAYMENT": 0.35178512482843693,
+      "TRANSFER": 0.08941955211174621
+    }
+  },
+  "sample": {
+    "fraud_prevalence": 0.00608,
+    "numeric_means": {
+      "amount": 165780.1809712,
+      "oldbalanceDest": 1186167.8195488001,
+      "oldbalanceOrg": 748370.8229172
+    },
+    "type_distribution": {
+      "CASH_IN": 0.2246,
+      "CASH_OUT": 0.33288,
+      "DEBIT": 0.0074,
+      "PAYMENT": 0.34556,
+      "TRANSFER": 0.08956
+    }
+  },
+  "schema_version": "monitoring-baseline/v1",
+  "selection": {
+    "population": "historical production rows where step >= 401",
+    "random_seed": 42,
+    "sample_method": "uniform random priority sample without class balancing",
+    "sample_size": 25000
+  },
+  "source_csv_name": "PS_20174392719_1491204439457_log.csv",
+  "source_csv_sha256": "16910f90577b0d981bf8ff289714510bb89bc71bff7d3f220f024e287e4eea6b"
+}

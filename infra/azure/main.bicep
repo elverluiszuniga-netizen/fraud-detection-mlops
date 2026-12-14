@@ -46,6 +46,18 @@ param concurrentRequests int = 1
 @description('Enables Azure Blob Storage only when approved for persisted evidence or drift windows.')
 param enableBlobStorage bool = false
 
+@description('Enables durable monitoring capture after its storage resources are provisioned.')
+param enableMonitoring bool = false
+
+@description('Queue URL injected into the API only when monitoring is enabled.')
+param monitoringQueueUrl string = ''
+
+@description('Immutable deployment identifier recorded in monitoring events.')
+param deploymentId string = 'unknown'
+
+@description('User-assigned identity with queue-sender permissions for the API producer.')
+param monitoringProducerIdentityResourceId string = ''
+
 var environmentName = '${namePrefix}-aca-env'
 var appName = '${namePrefix}-fraud-api'
 var storageName = toLower('${namePrefix}mlops${uniqueString(resourceGroup().id)}')
@@ -69,6 +81,12 @@ resource environment 'Microsoft.App/managedEnvironments@2025-01-01' = {
 resource api 'Microsoft.App/containerApps@2025-01-01' = {
   name: appName
   location: location
+  identity: enableMonitoring ? {
+    type: 'UserAssigned'
+    userAssignedIdentities: {
+      '${monitoringProducerIdentityResourceId}': {}
+    }
+  } : null
   tags: {
     workload: 'fraud-inference'
     managedBy: 'bicep'
@@ -106,7 +124,7 @@ resource api 'Microsoft.App/containerApps@2025-01-01' = {
             cpu: json(apiCpu)
             memory: apiMemory
           }
-          env: [
+          env: concat([
             {
               name: 'OMP_NUM_THREADS'
               value: '1'
@@ -123,7 +141,28 @@ resource api 'Microsoft.App/containerApps@2025-01-01' = {
               name: 'MAX_REQUEST_BODY_BYTES'
               value: '65536'
             }
-          ]
+            {
+              name: 'RELEASE_ID'
+              value: deploymentId
+            }
+          ], enableMonitoring ? [
+            {
+              name: 'MONITORING_QUEUE_URL'
+              value: monitoringQueueUrl
+            }
+            {
+              name: 'DEPLOYMENT_ID'
+              value: deploymentId
+            }
+            {
+              name: 'MONITORING_CAPTURE_TIMEOUT_SECONDS'
+              value: '1'
+            }
+            {
+              name: 'MONITORING_CAPTURE_ATTEMPTS'
+              value: '2'
+            }
+          ] : [])
           probes: [
             {
               type: 'Startup'

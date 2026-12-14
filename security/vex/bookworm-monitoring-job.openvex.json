@@ -1,0 +1,17 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://github.com/elverluiszuniga-netizen/fraud-detection-mlops/security/vex/bookworm-monitoring-job.openvex.json",
+  "author": "elverluiszuniga-netizen",
+  "role": "Project owner",
+  "timestamp": "2026-12-14T00:00:00Z",
+  "version": 1,
+  "statements": [{
+    "vulnerability": {"name": "CVE-2023-45853"},
+    "products": [{"@id": "pkg:oci/fraud-detection-mlops-monitoring@phase6-monitoring?repository_url=ghcr.io/elverluiszuniga-netizen/fraud-detection-mlops"}],
+    "status": "not_affected",
+    "justification": "vulnerable_code_not_present",
+    "impact_statement": "Bookworm zlib does not build MiniZip; local Job verification found neither MiniZip paths nor zipOpenNewFileInZip4_64.",
+    "action_statement": "Revalidate on every Job image build and weekly scan.",
+    "x_fraud_runtime": {"package": "zlib1g", "installed_version": "1:1.2.13.dfsg-1+deb12u1", "runtime_base": "debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e", "local_image_id": "sha256:a912452bb50657c16ff11df0b87b772a565b23a62b64e811d7a840fc08743e0b"}
+  }]
+}

@@ -1,9 +1,12 @@
 name: deploy-azure
 
 on:
-  workflow_run:
-    workflows: [test-and-build]
-    types: [completed]
+  workflow_dispatch:
+    inputs:
+      commit_sha:
+        description: 'Validated commit SHA whose immutable images will be deployed'
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -17,15 +20,12 @@ concurrency:
 
 env:
   IMAGE_NAME: ghcr.io/elverluiszuniga-netizen/fraud-detection-mlops
+  MONITORING_IMAGE_NAME: ghcr.io/elverluiszuniga-netizen/fraud-detection-mlops-monitoring
   REPOSITORY: elverluiszuniga-netizen/fraud-detection-mlops
 
 jobs:
   deploy:
     name: Deploy validated immutable digest
-    if: >-
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'push' &&
-      github.event.workflow_run.head_branch == 'main'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment: azure-production
@@ -38,7 +38,7 @@ jobs:
       # v4.2.2
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ inputs.commit_sha }}
 
       # v3.11.1
       - uses: docker/setup-buildx-action@e468171a9de216ec08956ac3ada2f0791b6bd435
@@ -46,7 +46,7 @@ jobs:
       - name: Resolve immutable image digest
         id: image
         env:
-          TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
+          TARGET_SHA: ${{ inputs.commit_sha }}
         run: |
           digest=$(docker buildx imagetools inspect "$IMAGE_NAME:sha-$TARGET_SHA" | awk '/^Digest:/ { print $2; exit }')
           case "$digest" in
@@ -60,13 +60,23 @@ jobs:
       - name: Verify provenance attestation
         env:
           GH_TOKEN: ${{ github.token }}
-          TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
+          TARGET_SHA: ${{ inputs.commit_sha }}
           IMAGE_REFERENCE: ${{ steps.image.outputs.reference }}
         run: |
           gh attestation verify "oci://$IMAGE_REFERENCE" \
             --repo "$REPOSITORY" \
             --source-digest "$TARGET_SHA" \
             --deny-self-hosted-runners
+
+      - name: Resolve and verify monitoring Job digest
+        id: monitoring_image
+        env:
+          TARGET_SHA: ${{ inputs.commit_sha }}
+        run: |
+          digest=$(docker buildx imagetools inspect "$MONITORING_IMAGE_NAME:sha-$TARGET_SHA" | awk '/^Digest:/ { print $2; exit }')
+          case "$digest" in sha256:????????????????????????????????????????????????????????????????) ;; *) exit 1;; esac
+          echo "reference=$MONITORING_IMAGE_NAME@$digest" >> "$GITHUB_OUTPUT"
+          gh attestation verify "oci://$MONITORING_IMAGE_NAME@$digest" --repo "$REPOSITORY" --source-digest "$TARGET_SHA" --deny-self-hosted-runners
 
       # v2.3.0
       - uses: Azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5
@@ -79,7 +89,7 @@ jobs:
         id: deploy
         env:
           IMAGE_REFERENCE: ${{ steps.image.outputs.reference }}
-          TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
+          TARGET_SHA: ${{ inputs.commit_sha }}
         run: |
           az containerapp update \
             --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
@@ -87,6 +97,13 @@ jobs:
             --image "$IMAGE_REFERENCE" \
             --set-env-vars "RELEASE_ID=$TARGET_SHA" \
             --output none
+          if az containerapp job show --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" --name fdmlop-monitoring-job --output none 2>/dev/null; then
+            az containerapp job update \
+              --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
+              --name fdmlop-monitoring-job \
+              --image "${{ steps.monitoring_image.outputs.reference }}" \
+              --output none
+          fi
           fqdn=$(az containerapp show \
             --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
             --name "${{ vars.AZURE_CONTAINER_APP }}" \
@@ -126,7 +143,7 @@ jobs:
           {
             echo '## Azure deployment'
             echo
-            echo "- Commit: \`${{ github.event.workflow_run.head_sha }}\`"
+            echo "- Commit: \`${{ inputs.commit_sha }}\`"
             echo "- Digest: \`${{ steps.image.outputs.digest }}\`"
             echo "- Revision: \`${{ steps.deploy.outputs.revision }}\`"
             echo "- URL: ${{ steps.deploy.outputs.base_url }}"

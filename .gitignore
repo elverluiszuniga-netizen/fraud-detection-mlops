@@ -12,3 +12,8 @@ __pycache__/
 data/
 runs/
 tmp/
+monitoring/secrets/
+.pytest-phase6-tmp/
+.pytest-evidently-tmp/
+monitoring/.trivy-cache/
+trivy-phase6-*.json

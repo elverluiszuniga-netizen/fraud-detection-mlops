@@ -17,7 +17,7 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["pytest==9.1.1", "ruff==0.15.12"]
+dev = ["pytest==9.2.0", "ruff==0.15.12"]
 monitoring = [
     "azure-storage-blob==12.31.1",
     "evidently==0.7.23",

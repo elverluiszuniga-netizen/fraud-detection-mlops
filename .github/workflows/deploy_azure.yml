@@ -1,0 +1,133 @@
+name: deploy-azure
+
+on:
+  workflow_run:
+    workflows: [test-and-build]
+    types: [completed]
+
+permissions:
+  contents: read
+  packages: read
+  attestations: read
+  id-token: write
+
+concurrency:
+  group: azure-production-deployment
+  cancel-in-progress: false
+
+env:
+  IMAGE_NAME: ghcr.io/elverluiszuniga-netizen/fraud-detection-mlops
+  REPOSITORY: elverluiszuniga-netizen/fraud-detection-mlops
+
+jobs:
+  deploy:
+    name: Deploy validated immutable digest
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: azure-production
+    permissions:
+      contents: read
+      packages: read
+      attestations: read
+      id-token: write
+    steps:
+      # v4.2.2
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      # v3.11.1
+      - uses: docker/setup-buildx-action@e468171a9de216ec08956ac3ada2f0791b6bd435
+
+      - name: Resolve immutable image digest
+        id: image
+        env:
+          TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          digest=$(docker buildx imagetools inspect "$IMAGE_NAME:sha-$TARGET_SHA" | awk '/^Digest:/ { print $2; exit }')
+          case "$digest" in
+            sha256:????????????????????????????????????????????????????????????????) ;;
+            *) echo 'Unable to resolve a SHA-256 image digest' >&2; exit 1 ;;
+          esac
+          test -n "$digest"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "reference=$IMAGE_NAME@$digest" >> "$GITHUB_OUTPUT"
+
+      - name: Verify provenance attestation
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
+          IMAGE_REFERENCE: ${{ steps.image.outputs.reference }}
+        run: |
+          gh attestation verify "oci://$IMAGE_REFERENCE" \
+            --repo "$REPOSITORY" \
+            --source-digest "$TARGET_SHA" \
+            --deny-self-hosted-runners
+
+      # v2.3.0
+      - uses: Azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploy a new secure revision
+        id: deploy
+        env:
+          IMAGE_REFERENCE: ${{ steps.image.outputs.reference }}
+          TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          az containerapp update \
+            --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
+            --name "${{ vars.AZURE_CONTAINER_APP }}" \
+            --image "$IMAGE_REFERENCE" \
+            --set-env-vars "RELEASE_ID=$TARGET_SHA" \
+            --output none
+          fqdn=$(az containerapp show \
+            --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
+            --name "${{ vars.AZURE_CONTAINER_APP }}" \
+            --query 'properties.configuration.ingress.fqdn' \
+            --output tsv)
+          revision=$(az containerapp show \
+            --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
+            --name "${{ vars.AZURE_CONTAINER_APP }}" \
+            --query 'properties.latestRevisionName' \
+            --output tsv)
+          echo "base_url=https://$fqdn" >> "$GITHUB_OUTPUT"
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+
+      - name: Validate readiness, security, and prediction parity
+        env:
+          API_BASE_URL: ${{ steps.deploy.outputs.base_url }}
+          METRICS_BEARER_TOKEN: ${{ secrets.METRICS_BEARER_TOKEN }}
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent --show-error "$API_BASE_URL/ready"; then
+              break
+            fi
+            sleep 2
+            if [ "$attempt" = "60" ]; then
+              echo 'Revision did not become ready' >&2
+              exit 1
+            fi
+          done
+          python .github/scripts/validate_api_parity.py
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' "$API_BASE_URL/metrics")" = '401'
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' -H 'Authorization: Bearer invalid-token' "$API_BASE_URL/metrics")" = '403'
+          test "$(curl --silent --show-error -H "Authorization: Bearer $METRICS_BEARER_TOKEN" "$API_BASE_URL/metrics" | grep -c 'fraud_api_http_requests_total')" -gt 0
+          test "$(python -c "print('x' * 65537)" | curl --silent --output /dev/null --write-out '%{http_code}' -H 'Content-Type: application/json' --data-binary @- "$API_BASE_URL/predict")" = '413'
+
+      - name: Record deployment traceability
+        run: |
+          {
+            echo '## Azure deployment'
+            echo
+            echo "- Commit: \`${{ github.event.workflow_run.head_sha }}\`"
+            echo "- Digest: \`${{ steps.image.outputs.digest }}\`"
+            echo "- Revision: \`${{ steps.deploy.outputs.revision }}\`"
+            echo "- URL: ${{ steps.deploy.outputs.base_url }}"
+          } >> "$GITHUB_STEP_SUMMARY"

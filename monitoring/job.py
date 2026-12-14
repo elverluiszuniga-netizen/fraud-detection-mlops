@@ -30,9 +30,11 @@ def main() -> None:
             "MONITORING_BASELINE_PATH", "monitoring/baselines/fraud-v1/baseline.parquet"
         )
     )
+    baseline_evidence = storage.publish_baseline_evidence(baseline_path)
     events = storage.recent_events(maximum_events=10000)
     report = evaluate_window(events, baseline_path, execution_id)
     report["processing"] = counts
+    report["baseline_evidence"] = baseline_evidence
     storage.write_report(execution_id, report)
 
 

@@ -2,6 +2,7 @@
 
 import json
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 from azure.core.exceptions import ResourceExistsError
@@ -46,6 +47,24 @@ class AzureMonitoringStorage:
                 self.queue.delete_message(message.id, message.pop_receipt)
                 counts["invalid"] += 1
         self._write_manifest(counts)
+        return counts
+
+    def publish_baseline_evidence(self, baseline_path: Path) -> dict[str, int]:
+        """Persist the image-bundled baseline once through the Job identity."""
+
+        artifacts = (baseline_path, baseline_path.with_name("manifest.json"))
+        counts = {"uploaded": 0, "already_present": 0}
+        for artifact in artifacts:
+            if not artifact.is_file():
+                raise FileNotFoundError(f"Baseline evidence is missing: {artifact}")
+            name = f"baselines/{baseline_path.parent.name}/{artifact.name}"
+            try:
+                self.reports.upload_blob(
+                    name=name, data=artifact.read_bytes(), overwrite=False
+                )
+                counts["uploaded"] += 1
+            except ResourceExistsError:
+                counts["already_present"] += 1
         return counts
 
     def recent_events(self, maximum_events: int) -> list[dict[str, Any]]:

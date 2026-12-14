@@ -219,6 +219,13 @@ la publicación no puede actualizar la API antes de que Queue y permisos estén
 disponibles. Storage requiere Entra ID y deshabilita acceso anónimo y Shared
 Key, pero usa endpoint público autenticado: no se presenta como red privada.
 
+El Job de monitoreo se crea inicialmente con `scheduleEnabled=false`: se
+ejecuta una vez de manera controlada, y su propia identidad administrada guarda
+de forma idempotente `baseline.parquet` y `manifest.json` en Blob. Esto evita
+claves de Storage y permisos de datos para una persona. Sólo tras validar Queue
+→ Blob → Evidently se aplica el mismo Bicep con `scheduleEnabled=true`, que
+activa el cron diario `02:00 UTC`.
+
 El procedimiento reproducible para aislar un fallo de red de Docker Desktop,
 sin modificar DNS, proxy o firewall globales, está en la [guía operativa de
 Fase 6](docs/operations/phase_6_docker_desktop_recovery.md). La evidencia de

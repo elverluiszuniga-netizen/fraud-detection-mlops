@@ -2,6 +2,7 @@
 
 import json
 from datetime import UTC, datetime
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -127,3 +128,25 @@ def test_blob_failure_keeps_queue_message_for_at_least_once_retry() -> None:
         storage.process(1)
 
     assert storage.queue.deleted == []
+
+
+def test_job_identity_publishes_baseline_evidence_idempotently(tmp_path: Path) -> None:
+    """Use the Job Blob role instead of granting a human data-plane access."""
+
+    baseline_directory = tmp_path / "fraud-v1"
+    baseline_directory.mkdir()
+    baseline = baseline_directory / "baseline.parquet"
+    manifest = baseline_directory / "manifest.json"
+    baseline.write_bytes(b"parquet-evidence")
+    manifest.write_text('{"schema_version":"monitoring-baseline/v1"}', encoding="utf-8")
+    storage = storage_with(json.dumps(approved_event()))
+
+    first = storage.publish_baseline_evidence(baseline)
+    second = storage.publish_baseline_evidence(baseline)
+
+    assert first == {"uploaded": 2, "already_present": 0}
+    assert second == {"uploaded": 0, "already_present": 2}
+    assert set(storage.reports.blobs) == {
+        "baselines/fraud-v1/baseline.parquet",
+        "baselines/fraud-v1/manifest.json",
+    }

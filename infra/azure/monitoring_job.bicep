@@ -10,6 +10,8 @@ param eventsContainerName string
 param reportsContainerName string
 param monitoringIdentityResourceId string
 param deploymentPrincipalId string
+@description('Create a Manual Job for controlled validation; enable Schedule only after end-to-end gates pass.')
+param scheduleEnabled bool = false
 
 var containerAppsJobsContributorRole = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '4e3d2b60-56ae-4dc6-a233-09c8e5a82e68')
 
@@ -29,16 +31,17 @@ resource job 'Microsoft.App/jobs@2025-01-01' = {
   }
   properties: {
     environmentId: managedEnvironmentId
-    configuration: {
-      triggerType: 'Schedule'
+    configuration: union({
+      triggerType: scheduleEnabled ? 'Schedule' : 'Manual'
+      replicaRetryLimit: 2
+      replicaTimeout: 900
+    }, scheduleEnabled ? {
       scheduleTriggerConfig: {
         cronExpression: '0 2 * * *'
         parallelism: 1
         replicaCompletionCount: 1
       }
-      replicaRetryLimit: 2
-      replicaTimeout: 900
-    }
+    } : {})
     template: {
       containers: [
         {

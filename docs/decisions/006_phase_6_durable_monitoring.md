@@ -42,5 +42,10 @@ Azure Container Apps Consumption con escala 0–1.
 - Evidently reporta drift de datos/scores; sin etiquetas reales maduras no
   demuestra deterioro de desempeño ni activa reentrenamiento.
 - El baseline compacto viaja versionado en la imagen del Job y su manifiesto
-  mantiene trazabilidad. Una copia de evidencia puede guardarse en Blob sin
-  convertir el replay histórico en tráfico real.
+  mantiene trazabilidad. En la primera ejecución, la identidad del Job escribe
+  ambos artefactos de forma idempotente en `monitoring-reports`; así se evita
+  conceder acceso de datos a una persona o usar claves/SAS. Esta evidencia no
+  convierte el replay histórico en tráfico real.
+- El Job se crea inicialmente como `Manual` para validar el flujo extremo a
+  extremo. La programación diaria a las 02:00 UTC sólo se activa mediante el
+  parámetro Bicep `scheduleEnabled=true` después de superar esos gates.

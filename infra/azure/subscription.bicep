@@ -29,11 +29,11 @@ param monthlyBudgetUsd int = 5
 @description('First day of a month, in UTC, used to begin the monthly budget.')
 param budgetStartDate string
 
-@description('GitHub repository trusted by the federated credential.')
-param githubRepository string = 'elverluiszuniga-netizen/fraud-detection-mlops'
-
 @description('GitHub Environment name trusted by the federated credential.')
 param githubEnvironment string = 'azure-production'
+
+@description('Exact GitHub OIDC subject, including immutable GitHub owner and repository IDs when configured.')
+param githubOidcSubject string
 
 @description('Container App CPU profile. Memory is paired in the resource-group module.')
 @allowed([
@@ -74,7 +74,7 @@ module githubDeploymentIdentity 'identity.bicep' = {
   scope: projectResourceGroup
   params: {
     identityName: oidcIdentityName
-    githubRepository: githubRepository
+    githubOidcSubject: githubOidcSubject
     githubEnvironment: githubEnvironment
   }
 }

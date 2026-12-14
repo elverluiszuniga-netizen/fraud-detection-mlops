@@ -3,10 +3,11 @@ targetScope = 'resourceGroup'
 @description('User-assigned managed identity used only by GitHub Actions OIDC.')
 param identityName string
 
-@description('GitHub repository trusted by the federated credential.')
-param githubRepository string
+@description('Exact GitHub OIDC subject emitted for the approved repository and environment.')
+@minLength(1)
+param githubOidcSubject string
 
-@description('GitHub Environment name trusted by the federated credential.')
+@description('Name suffix used only to identify this federated credential.')
 param githubEnvironment string
 
 resource deploymentIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
@@ -27,7 +28,7 @@ resource githubFederatedCredential 'Microsoft.ManagedIdentity/userAssignedIdenti
       'api://AzureADTokenExchange'
     ]
     issuer: 'https://token.actions.githubusercontent.com'
-    subject: 'repo:${githubRepository}:environment:${githubEnvironment}'
+    subject: githubOidcSubject
   }
 }
 

@@ -25,11 +25,11 @@ diferencia.
 
 ```mermaid
 flowchart LR
-    Push[Push o pull request] --> Checks[Ruff, Pytest y hash del champion]
-    Checks --> Docker[Build y pruebas Docker Linux amd64]
-    Docker --> HTTP[Readiness, HTTP y paridad]
-    HTTP --> Security[Trivy, VEX, excepciones e inventario]
-    Security -->|push validado a main o tag v*| GHCR[GHCR público por SHA]
+    Push["Push o pull request"] --> Checks["Ruff, Pytest y hash del champion"]
+    Checks --> Docker["Build y pruebas Docker Linux amd64"]
+    Docker --> HTTP["Readiness, HTTP y paridad"]
+    HTTP --> Security["Trivy, VEX, excepciones e inventario"]
+    Security -->|"push validado a main o tag v*"| GHCR["GHCR público por SHA"]
 ```
 
 El workflow `test-and-build` se ejecuta en pull requests, pushes a `main`, ejecución manual y cada lunes. Solo un push validado a `main` o una etiqueta `v*` puede publicar en GHCR. La imagen recibe una etiqueta inmutable `sha-<commit-completo>` y, para etiquetas de versión, también `v*`. Las etiquetas incluyen metadata OCI de fuente y revisión. La publicación queda después de Ruff, Pytest, hash del champion, build Linux, readiness, smoke HTTP, paridad, Trivy, VEX, excepciones temporales e inventario.
@@ -69,13 +69,13 @@ La especificación interactiva queda disponible en `http://127.0.0.1:8000/docs` 
 
 ```mermaid
 flowchart LR
-    Client[Cliente JSON] --> Contract[Contrato Pydantic]
-    Contract --> API[FastAPI POST /predict]
-    API --> Features[Feature engineering de fraude]
-    Artifact[UBJ + manifest + SHA-256] --> Predictor[FraudPredictor cargado una vez]
+    Client["Cliente JSON"] --> Contract["Contrato Pydantic"]
+    Contract --> API["FastAPI POST /predict"]
+    API --> Features["Feature engineering de fraude"]
+    Artifact["UBJ + manifest + SHA-256"] --> Predictor["FraudPredictor cargado una vez"]
     Features --> Predictor
-    Predictor --> Response[Score, clase, umbral, versión, request ID]
-    API --> Metrics[/metrics Prometheus]
+    Predictor --> Response["Score, clase, umbral, versión, request ID"]
+    API --> Metrics["/metrics Prometheus"]
 ```
 
 El proceso carga una instancia del champion al importar la entrada ASGI. Esa carga valida el manifiesto, el SHA-256, los 44 árboles almacenados y el rango efectivo de 24 rondas. La API no reentrena, no persiste solicitudes y no vuelve a cargar el modelo por petición.
@@ -181,12 +181,12 @@ La validación de seguridad de Fase 4 midió 405.30 MiB y 4.721 s hasta `/ready`
 
 ```mermaid
 flowchart LR
-    Client[Cliente] --> AzureAPI[FastAPI en ACA Express]
-    AzureAPI --> Metrics[/metrics protegido]
-    Metrics --> LocalProm[Prometheus local]
-    LocalProm --> LocalGrafana[Grafana local]
-    AzureAPI -. evento minimizado, pendiente .-> Queue[Azure Queue]
-    Queue -. Job no continuo .-> Evidently[Evidently + Blob]
+    Client["Cliente"] --> AzureAPI["FastAPI en ACA Express"]
+    AzureAPI --> Metrics["/metrics protegido"]
+    Metrics --> LocalProm["Prometheus local"]
+    LocalProm --> LocalGrafana["Grafana local"]
+    AzureAPI -. "evento minimizado, pendiente" .-> Queue["Azure Queue"]
+    Queue -. "Job no continuo" .-> Evidently["Evidently + Blob"]
 ```
 
 El diagrama separa la evidencia local validada de la arquitectura continua aún

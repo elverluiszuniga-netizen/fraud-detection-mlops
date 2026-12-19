@@ -37,3 +37,4 @@ output producerIdentityResourceId string = producerIdentity.outputs.resourceId
 output producerPrincipalId string = producerIdentity.outputs.principalId
 output jobIdentityResourceId string = jobIdentity.outputs.resourceId
 output jobPrincipalId string = jobIdentity.outputs.principalId
+output jobIdentityClientId string = jobIdentity.outputs.clientId

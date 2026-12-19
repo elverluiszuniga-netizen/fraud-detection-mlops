@@ -20,7 +20,6 @@ concurrency:
 
 env:
   IMAGE_NAME: ghcr.io/elverluiszuniga-netizen/fraud-detection-mlops
-  MONITORING_IMAGE_NAME: ghcr.io/elverluiszuniga-netizen/fraud-detection-mlops-monitoring
   REPOSITORY: elverluiszuniga-netizen/fraud-detection-mlops
 
 jobs:
@@ -68,16 +67,6 @@ jobs:
             --source-digest "$TARGET_SHA" \
             --deny-self-hosted-runners
 
-      - name: Resolve and verify monitoring Job digest
-        id: monitoring_image
-        env:
-          TARGET_SHA: ${{ inputs.commit_sha }}
-        run: |
-          digest=$(docker buildx imagetools inspect "$MONITORING_IMAGE_NAME:sha-$TARGET_SHA" | awk '/^Digest:/ { print $2; exit }')
-          case "$digest" in sha256:????????????????????????????????????????????????????????????????) ;; *) exit 1;; esac
-          echo "reference=$MONITORING_IMAGE_NAME@$digest" >> "$GITHUB_OUTPUT"
-          gh attestation verify "oci://$MONITORING_IMAGE_NAME@$digest" --repo "$REPOSITORY" --source-digest "$TARGET_SHA" --deny-self-hosted-runners
-
       # v2.3.0
       - uses: Azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5
         with:
@@ -97,13 +86,6 @@ jobs:
             --image "$IMAGE_REFERENCE" \
             --set-env-vars "RELEASE_ID=$TARGET_SHA" \
             --output none
-          if az containerapp job show --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" --name fdmlop-monitoring-job --output none 2>/dev/null; then
-            az containerapp job update \
-              --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
-              --name fdmlop-monitoring-job \
-              --image "${{ steps.monitoring_image.outputs.reference }}" \
-              --output none
-          fi
           fqdn=$(az containerapp show \
             --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
             --name "${{ vars.AZURE_CONTAINER_APP }}" \

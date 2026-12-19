@@ -175,14 +175,24 @@ module monitoringJob 'monitoring_job.bicep' = if (enableMonitoring) {
   params: {
     location: location
     namePrefix: namePrefix
-    managedEnvironmentId: inferenceService.outputs.managedEnvironmentId
+    managedEnvironmentId: monitoringEnvironment!.outputs.managedEnvironmentId
     jobImage: monitoringJobImage
     queueUrl: monitoringStorage!.outputs.queueUrl
     blobServiceUrl: monitoringStorage!.outputs.blobServiceUrl
     eventsContainerName: monitoringStorage!.outputs.eventsContainerName
     reportsContainerName: monitoringStorage!.outputs.reportsContainerName
     monitoringIdentityResourceId: monitoringJobIdentity!.outputs.resourceId
+    monitoringIdentityClientId: monitoringJobIdentity!.outputs.clientId
     deploymentPrincipalId: githubDeploymentIdentity.outputs.managedIdentityPrincipalId
+  }
+}
+
+module monitoringEnvironment 'monitoring_environment.bicep' = if (enableMonitoring) {
+  name: 'monitoring-environment-${uniqueString(projectResourceGroup.id)}'
+  scope: projectResourceGroup
+  params: {
+    environmentName: '${namePrefix}-aca-monitoring-env'
+    location: location
   }
 }
 

@@ -1,0 +1,79 @@
+name: deploy-monitoring-job
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit_sha:
+        description: 'Validated commit SHA with an attested Monitoring Job image'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  packages: read
+  attestations: read
+  id-token: write
+
+concurrency:
+  group: azure-monitoring-job-deployment
+  cancel-in-progress: false
+
+env:
+  MONITORING_IMAGE_NAME: ghcr.io/elverluiszuniga-netizen/fraud-detection-mlops-monitoring
+  REPOSITORY: elverluiszuniga-netizen/fraud-detection-mlops
+  MONITORING_JOB_NAME: fdmlop-monitoring-job
+
+jobs:
+  deploy:
+    name: Deploy attested Monitoring Job digest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: azure-production
+    steps:
+      # v4.2.2
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ inputs.commit_sha }}
+
+      # v3.11.1
+      - uses: docker/setup-buildx-action@e468171a9de216ec08956ac3ada2f0791b6bd435
+
+      - name: Resolve and verify Monitoring Job digest
+        id: image
+        env:
+          TARGET_SHA: ${{ inputs.commit_sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          digest=$(docker buildx imagetools inspect "$MONITORING_IMAGE_NAME:sha-$TARGET_SHA" | awk '/^Digest:/ { print $2; exit }')
+          case "$digest" in sha256:????????????????????????????????????????????????????????????????) ;; *) exit 1;; esac
+          reference="$MONITORING_IMAGE_NAME@$digest"
+          gh attestation verify "oci://$reference" --repo "$REPOSITORY" --source-digest "$TARGET_SHA" --deny-self-hosted-runners
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "reference=$reference" >> "$GITHUB_OUTPUT"
+
+      # v2.3.0
+      - uses: Azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Update only the manual Monitoring Job
+        run: |
+          az containerapp job update \
+            --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
+            --name "$MONITORING_JOB_NAME" \
+            --image "${{ steps.image.outputs.reference }}" \
+            --output none
+          test "$(az containerapp job show --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" --name "$MONITORING_JOB_NAME" --query 'properties.configuration.triggerType' --output tsv)" = Manual
+          test "$(az containerapp job show --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" --name "$MONITORING_JOB_NAME" --query 'properties.template.containers[0].image' --output tsv)" = "${{ steps.image.outputs.reference }}"
+
+      - name: Record isolated deployment traceability
+        run: |
+          {
+            echo '## Monitoring Job deployment'
+            echo
+            echo "- Commit: \`${{ inputs.commit_sha }}\`"
+            echo "- Digest: \`${{ steps.image.outputs.digest }}\`"
+            echo '- Trigger: Manual'
+          } >> "$GITHUB_STEP_SUMMARY"

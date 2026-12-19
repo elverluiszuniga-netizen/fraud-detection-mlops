@@ -14,3 +14,4 @@ resource monitoringIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@20
 
 output principalId string = monitoringIdentity.properties.principalId
 output resourceId string = monitoringIdentity.id
+output clientId string = monitoringIdentity.properties.clientId

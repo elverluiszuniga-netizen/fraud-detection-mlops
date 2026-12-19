@@ -2,6 +2,7 @@
 
 import json
 from datetime import UTC, datetime
+from itertools import islice
 from pathlib import Path
 from typing import Any
 
@@ -11,6 +12,9 @@ from azure.storage.blob import BlobServiceClient
 from azure.storage.queue import QueueClient
 
 from monitoring.events import validate_monitoring_event
+
+MAX_QUEUE_MESSAGES_PER_RECEIVE = 32
+MESSAGE_VISIBILITY_TIMEOUT_SECONDS = 120
 
 
 class AzureMonitoringStorage:
@@ -32,20 +36,36 @@ class AzureMonitoringStorage:
 
     def process(self, maximum_messages: int) -> dict[str, int]:
         """Persist each event before deleting its queue message; delivery stays at-least-once."""
+        if not 1 <= maximum_messages <= 1000:
+            raise ValueError("maximum_messages must be between 1 and 1000")
         counts = {"received": 0, "persisted": 0, "duplicates": 0, "invalid": 0}
-        for message in self.queue.receive_messages(
-            messages_per_page=maximum_messages, visibility_timeout=120
-        ):
-            counts["received"] += 1
-            try:
-                event = validate_monitoring_event(json.loads(message.content))
-                status = self._persist_event(event)
-                counts[status] += 1
-                self.queue.delete_message(message.id, message.pop_receipt)
-            except TypeError, ValueError, json.JSONDecodeError:
-                self._persist_invalid_message(message.id)
-                self.queue.delete_message(message.id, message.pop_receipt)
-                counts["invalid"] += 1
+        # Azure Queue accepts at most 32 messages per receive request. Iterate
+        # bounded pages so MONITORING_MAX_MESSAGES can remain a total batch cap.
+        while counts["received"] < maximum_messages:
+            page_size = min(
+                MAX_QUEUE_MESSAGES_PER_RECEIVE,
+                maximum_messages - counts["received"],
+            )
+            messages = self.queue.receive_messages(
+                messages_per_page=page_size,
+                visibility_timeout=MESSAGE_VISIBILITY_TIMEOUT_SECONDS,
+            )
+            # QueueClient returns a paged iterator. Limit the iterator too,
+            # otherwise crossing a continuation page could exceed page_size.
+            page = list(islice(messages, page_size))
+            if not page:
+                break
+            for message in page:
+                counts["received"] += 1
+                try:
+                    event = validate_monitoring_event(json.loads(message.content))
+                    status = self._persist_event(event)
+                    counts[status] += 1
+                    self.queue.delete_message(message.id, message.pop_receipt)
+                except TypeError, ValueError, json.JSONDecodeError:
+                    self._persist_invalid_message(message.id)
+                    self.queue.delete_message(message.id, message.pop_receipt)
+                    counts["invalid"] += 1
         self._write_manifest(counts)
         return counts
 

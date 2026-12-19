@@ -75,6 +75,8 @@ resource environment 'Microsoft.App/managedEnvironments@2025-01-01' = {
     managedBy: 'bicep'
     phase: '5'
   }
+  // This is the pre-existing Express inference environment. Its historical
+  // mode is recorded in the Phase 6 ADR; it is never used for batch Jobs.
   properties: {}
 }
 

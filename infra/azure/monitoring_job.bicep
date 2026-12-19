@@ -9,9 +9,16 @@ param blobServiceUrl string
 param eventsContainerName string
 param reportsContainerName string
 param monitoringIdentityResourceId string
+@description('Client ID of the assigned Job identity; selects it explicitly for DefaultAzureCredential.')
+param monitoringIdentityClientId string
 param deploymentPrincipalId string
 @description('Create a Manual Job for controlled validation; enable Schedule only after end-to-end gates pass.')
 param scheduleEnabled bool = false
+@allowed([
+  'Consumption'
+])
+@description('Pinned standard v2 Consumption profile; dedicated and Flex profiles are prohibited.')
+param workloadProfileName string = 'Consumption'
 
 var containerAppsJobsContributorRole = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '4e3d2b60-56ae-4dc6-a233-09c8e5a82e68')
 
@@ -31,6 +38,7 @@ resource job 'Microsoft.App/jobs@2025-01-01' = {
   }
   properties: {
     environmentId: managedEnvironmentId
+    workloadProfileName: workloadProfileName
     configuration: union({
       triggerType: scheduleEnabled ? 'Schedule' : 'Manual'
       replicaRetryLimit: 2
@@ -41,7 +49,12 @@ resource job 'Microsoft.App/jobs@2025-01-01' = {
         parallelism: 1
         replicaCompletionCount: 1
       }
-    } : {})
+    } : {
+      manualTriggerConfig: {
+        parallelism: 1
+        replicaCompletionCount: 1
+      }
+    })
     template: {
       containers: [
         {
@@ -53,8 +66,11 @@ resource job 'Microsoft.App/jobs@2025-01-01' = {
             'monitoring.job'
           ]
           resources: {
-            cpu: json('0.25')
-            memory: '0.5Gi'
+            // The valid Evidently Linux test reached 331.9 MiB RSS. Reserve
+            // 1 GiB to avoid a narrow 0.5 GiB headroom while retaining a
+            // short-lived Consumption execution; this is not image size.
+            cpu: json('0.5')
+            memory: '1Gi'
           }
           env: [
             {
@@ -76,6 +92,10 @@ resource job 'Microsoft.App/jobs@2025-01-01' = {
             {
               name: 'MONITORING_MAX_MESSAGES'
               value: '1000'
+            }
+            {
+              name: 'AZURE_CLIENT_ID'
+              value: monitoringIdentityClientId
             }
           ]
         }

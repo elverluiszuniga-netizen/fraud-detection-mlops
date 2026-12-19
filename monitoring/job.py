@@ -1,5 +1,6 @@
 """Entrypoint for the scheduled monitoring consumer job."""
 
+import json
 import os
 import uuid
 from pathlib import Path
@@ -36,6 +37,19 @@ def main() -> None:
     report["processing"] = counts
     report["baseline_evidence"] = baseline_evidence
     storage.write_report(execution_id, report)
+    print(
+        json.dumps(
+            {
+                "event": "monitoring_job_completed",
+                "execution_id": execution_id,
+                "processing": counts,
+                "baseline_evidence": baseline_evidence,
+                "decision_state": report["decision"]["state"],
+                "evidently_state": report["evidently"]["state"],
+            },
+            sort_keys=True,
+        )
+    )
 
 
 if __name__ == "__main__":

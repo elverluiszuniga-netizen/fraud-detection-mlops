@@ -108,7 +108,11 @@ jobs:
           output: monitoring-sbom.cdx.json
           exit-code: "0"
 
-      - name: Verify VEX, individual exceptions, and component inventory
+      # The API has a separately tracked, unapproved dpkg finding. Keep its
+      # evidence visible without allowing it to publish an API image or block
+      # a Monitoring Job-only release.
+      - name: Record unresolved API security policy
+        continue-on-error: true
         run: |
           inventory_sha256=$(docker run --rm --user root fraud-detection-mlops:ci sh -c "dpkg-query -W -f='\${binary:Package}\t\${Version}\n' | sort | sha256sum | cut -d ' ' -f1")
           uv run python .github/scripts/validate_security_exceptions.py \
@@ -180,7 +184,7 @@ jobs:
         run: docker rm --force fraud-api-ci || true
 
   publish:
-    name: Publish security-gated image to private GHCR
+    name: Publish security-gated Monitoring Job to private GHCR
     needs: validate
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-24.04
@@ -197,38 +201,12 @@ jobs:
       # v3.11.1
       - uses: docker/setup-buildx-action@e468171a9de216ec08956ac3ada2f0791b6bd435
 
-      # v5.8.0
-      - uses: docker/metadata-action@c1e51972afc2121e065aed6d45c65596fe445f3f
-        id: metadata
-        with:
-          images: ${{ env.IMAGE_NAME }}
-          tags: |
-            type=sha,format=long,prefix=sha-
-            type=ref,event=tag
-          labels: |
-            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.revision=${{ github.sha }}
-            org.opencontainers.image.version=${{ github.sha }}
-
       # v3.6.0
       - uses: docker/login-action@5e57cd118135c172c3672efd75eb46360885c0ef
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
-      # v6.18.0
-      - uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83
-        id: push
-        with:
-          context: .
-          target: runtime
-          platforms: linux/amd64
-          push: true
-          tags: ${{ steps.metadata.outputs.tags }}
-          labels: ${{ steps.metadata.outputs.labels }}
-          provenance: mode=max
-          sbom: true
 
       - name: Publish the isolated monitoring Job image
         id: push_monitoring
@@ -246,27 +224,6 @@ jobs:
             org.opencontainers.image.title=fraud-detection-mlops-monitoring
           provenance: mode=max
           sbom: true
-
-      # Scan the immutable digests that were actually pushed, rather than
-      # treating the independently rebuilt validation images as a substitute.
-      - name: Scan published API digest
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
-        with:
-          image-ref: ${{ env.IMAGE_NAME }}@${{ steps.push.outputs.digest }}
-          format: json
-          output: trivy-published-api.json
-          exit-code: "0"
-          ignore-unfixed: false
-          severity: HIGH,CRITICAL
-          vuln-type: os,library
-
-      - name: Generate published API SBOM
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
-        with:
-          image-ref: ${{ env.IMAGE_NAME }}@${{ steps.push.outputs.digest }}
-          format: cyclonedx
-          output: published-api-sbom.cdx.json
-          exit-code: "0"
 
       - name: Scan published monitoring Job digest
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
@@ -287,41 +244,27 @@ jobs:
           output: published-monitoring-sbom.cdx.json
           exit-code: "0"
 
-      - name: Verify published digests, champion, VEX, and decisions
+      - name: Verify published Monitoring Job digest, champion, VEX, and decisions
         run: |
-          api_reference="${IMAGE_NAME}@${{ steps.push.outputs.digest }}"
           monitoring_reference="${MONITORING_IMAGE_NAME}@${{ steps.push_monitoring.outputs.digest }}"
-          docker pull "$api_reference"
           docker pull "$monitoring_reference"
-          test "$(docker run --rm --entrypoint sha256sum "$api_reference" /app/app/artifacts/XGBoost.ubj | awk '{print $1}')" = "$CHAMPION_SHA256"
-          api_inventory=$(docker run --rm --user root "$api_reference" sh -c "dpkg-query -W -f='\${binary:Package}\t\${Version}\n' | sort | sha256sum | cut -d ' ' -f1")
+          test "$(docker run --rm --entrypoint sha256sum "$monitoring_reference" /app/app/artifacts/XGBoost.ubj | awk '{print $1}')" = "$CHAMPION_SHA256"
           monitoring_inventory=$(docker run --rm --user root "$monitoring_reference" sh -c "dpkg-query -W -f='\${binary:Package}\t\${Version}\n' | sort | sha256sum | cut -d ' ' -f1")
-          python .github/scripts/validate_security_exceptions.py --report trivy-published-api.json --exceptions security/exceptions/bookworm-minimal.json --vex security/vex/bookworm-minimal.openvex.json --inventory-sha256 "$api_inventory"
           python .github/scripts/validate_security_exceptions.py --report trivy-published-monitoring.json --exceptions security/exceptions/bookworm-monitoring-job.json --vex security/vex/bookworm-monitoring-job.openvex.json --inventory-sha256 "$monitoring_inventory"
-          docker run --rm --entrypoint python --volume "$PWD/.github/scripts:/checks:ro" "$api_reference" /checks/verify_zlib_vex.py
           docker run --rm --entrypoint python --volume "$PWD/.github/scripts:/checks:ro" "$monitoring_reference" /checks/verify_zlib_vex.py
 
       - name: Preserve published-digest security evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: trivy-published-${{ github.run_id }}
+          name: trivy-published-monitoring-${{ github.run_id }}
           path: |
-            trivy-published-api.json
-            published-api-sbom.cdx.json
             trivy-published-monitoring.json
             published-monitoring-sbom.cdx.json
           if-no-files-found: error
           retention-days: 35
 
       # v4.1.0. The package remains private; visibility is an explicit post-remediation decision.
-      - name: Attest the published container digest
-        uses: actions/attest@59d89421af93a897026c735860bf21b6eb4f7b26
-        with:
-          subject-name: ${{ env.IMAGE_NAME }}
-          subject-digest: ${{ steps.push.outputs.digest }}
-          push-to-registry: true
-
       - name: Attest the published monitoring digest
         uses: actions/attest@59d89421af93a897026c735860bf21b6eb4f7b26
         with:

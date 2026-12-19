@@ -44,6 +44,21 @@ se acompaña de una prueba que busca MiniZip y su símbolo vulnerable dentro de
 la imagen. Un CVE nuevo, una versión distinta, un inventario modificado o una
 excepción vencida bloquean automáticamente la publicación.
 
+### Ejercicio: distinguir un backport de un hallazgo nuevo
+
+Trivy puede reportar una versión Debian como vulnerable aunque el Security
+Tracker oficial marque el *source package* Bookworm como corregido por un
+backport. Para `CVE-2026-150246`, `login` y `passwd` dejaron de aparecer al
+usar el digest Bookworm actualizado; el tracker oficial confirmó el estado
+`fixed`. Esto no justifica ocultar el hallazgo: se conserva el informe, se
+contrasta paquete, versión y distribución, y sólo entonces se determina que
+no corresponde una excepción ni un VEX nuevo.
+
+En contraste, `CVE-2026-91094` afecta `dpkg 1.21.23` en Bookworm. Aunque el
+servicio non-root no usa `dpkg-source`, retirar `dpkg` rompe dependencias
+esenciales. La solución correcta es bloquear la promoción y documentar el
+riesgo, no eliminar archivos para alterar el escáner.
+
 ## Operación segura
 
 El proceso corre sin root, el champion se copia como root-owned y queda sólo

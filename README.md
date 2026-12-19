@@ -149,7 +149,7 @@ La Fase 2 verificó por HTTP local `/health`, `/ready`, `/predict`, `/metrics` y
 
 ## Contenedor Linux amd64
 
-La imagen usa un builder `python:3.14.5-slim-bookworm` fijado al digest `sha256:a9bee15510a364124aa24692899d269835683b883de42f7ebec8c293cf679ccb` y un runtime `debian:bookworm-slim` fijado a `sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e`. El build multietapa instala las dependencias runtime desde `uv.lock`, ejecuta las pruebas en una etapa Linux separada y deja fuera de la imagen final las herramientas de build y test. `libgomp1` conserva OpenMP para XGBoost; `libffi8`, `libssl3` y certificados CA conservan extensiones nativas y TLS.
+La imagen usa un builder `python:3.14.5-slim-bookworm` fijado al digest `sha256:a9bee15510a364124aa24692899d269835683b883de42f7ebec8c293cf679ccb` y un runtime `debian:bookworm-slim` fijado a `sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c`. El build multietapa instala las dependencias runtime desde `uv.lock`, ejecuta las pruebas en una etapa Linux separada y deja fuera de la imagen final las herramientas de build y test. `libgomp1` conserva OpenMP para XGBoost; `libffi8`, `libssl3` y certificados CA conservan extensiones nativas y TLS. El Monitoring Job conserva una excepción individual, temporal y limitada para `CVE-2026-91094` en `dpkg 1.21.23`, con vencimiento 2027-01-12; la API no está cubierta por ella.
 
 Construir la etapa que prueba el proyecto en Linux amd64:
 

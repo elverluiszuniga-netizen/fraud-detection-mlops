@@ -78,6 +78,23 @@ otro ejecutor programado. No se debe asumir esa creación ni su coste.
 
 ## Riesgos pendientes y punto de autorización
 
+### Addendum: remediación local de Bookworm (19 de diciembre de 2026)
+
+El digest de runtime se actualizó localmente a `8fc23199…9fe2c`. La imagen
+corregida del Monitoring Job (`sha256:0c8256…ac36`) pasó los controles de
+integridad, non-root, VEX zlib y evaluación local de ventana insuficiente
+(0.113 s, 245,820 KiB RSS). Se reutilizaron las 66 pruebas Linux ya aprobadas
+para la misma fuente y `uv.lock`; no hubo publicación ni despliegue.
+
+Trivy actualizado eliminó `CVE-2026-150246` de `login` y `passwd`, coherente
+con el estado `fixed` de Bookworm en el Security Tracker de Debian. Persiste
+`CVE-2026-91094` en `dpkg 1.21.23`, sin corrección disponible para Bookworm.
+No puede retirarse mediante APT sin romper dependencias esenciales; el Job no
+ejecuta `dpkg-source`, procesa eventos JSON y opera non-root. Se autorizó una
+excepción individual de riesgo bajo sólo para el Monitoring Job, hasta
+2027-01-12, revocable ante corrección Bookworm, cambio de paquete o nueva ruta
+de procesamiento de paquetes. La API no está cubierta.
+
 Los ocho High de Bookworm mantienen excepciones individuales de riesgo bajo
 hasta 2027-01-12; el Critical de zlib está cubierto sólo por VEX verificable.
 Los ocho High de Bookworm conservan las excepciones individuales vigentes hasta

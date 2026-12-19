@@ -8,7 +8,10 @@ from types import SimpleNamespace
 import pytest
 from azure.core.exceptions import ResourceExistsError
 
-from monitoring.storage import AzureMonitoringStorage
+from monitoring.storage import (
+    MESSAGE_VISIBILITY_TIMEOUT_SECONDS,
+    AzureMonitoringStorage,
+)
 
 
 class FakeQueue:
@@ -25,6 +28,24 @@ class FakeQueue:
         self.deleted.append((message_id, pop_receipt))
 
 
+class PagingQueue(FakeQueue):
+    """Queue fake that serves each message once and records requested page sizes."""
+
+    def __init__(self, messages: list[SimpleNamespace]) -> None:
+        super().__init__(messages)
+        self.page_sizes: list[int] = []
+        self.visibility_timeouts: list[int] = []
+
+    def receive_messages(
+        self, *, messages_per_page: int, **_: object
+    ) -> list[SimpleNamespace]:
+        self.page_sizes.append(messages_per_page)
+        self.visibility_timeouts.append(_["visibility_timeout"])
+        page = self.messages[:messages_per_page]
+        self.messages = self.messages[messages_per_page:]
+        return page
+
+
 class FakeContainer:
     """In-memory Blob spy supporting duplicate and persistence-failure paths."""
 
@@ -38,6 +59,17 @@ class FakeContainer:
         if name in self.blobs and not overwrite:
             raise ResourceExistsError(message="duplicate")
         self.blobs[name] = data
+
+
+class FailAfterFirstEventContainer(FakeContainer):
+    """Fail a later event upload to model an interrupted Storage operation."""
+
+    def upload_blob(self, *, name: str, data: str, overwrite: bool) -> None:
+        if name.startswith("events/") and any(
+            existing.startswith("events/") for existing in self.blobs
+        ):
+            raise RuntimeError("blob unavailable during batch")
+        super().upload_blob(name=name, data=data, overwrite=overwrite)
 
 
 def approved_event(event_id: str = "event-1") -> dict[str, object]:
@@ -128,6 +160,98 @@ def test_blob_failure_keeps_queue_message_for_at_least_once_retry() -> None:
         storage.process(1)
 
     assert storage.queue.deleted == []
+
+
+def test_interrupted_batch_acknowledges_only_durably_persisted_messages() -> None:
+    """A later Blob failure leaves the unpersisted Queue message available to retry."""
+
+    storage = storage_with(json.dumps(approved_event()))
+    storage.queue = PagingQueue(
+        [
+            SimpleNamespace(
+                id=f"message-{index}",
+                pop_receipt=f"receipt-{index}",
+                content=json.dumps(approved_event(f"event-{index}")),
+            )
+            for index in range(2)
+        ]
+    )
+    storage.events = FailAfterFirstEventContainer()
+
+    with pytest.raises(RuntimeError, match="during batch"):
+        storage.process(2)
+
+    assert storage.queue.deleted == [("message-0", "receipt-0")]
+    assert len(storage.events.blobs) == 1
+
+
+@pytest.mark.parametrize(
+    ("message_count", "expected_pages"),
+    [
+        (0, [32]),
+        (1, [1]),
+        (31, [31]),
+        (32, [32]),
+        (33, [32, 1]),
+        (64, [32, 32]),
+        (1000, [32] * 31 + [8]),
+    ],
+)
+def test_process_pages_queue_requests_at_the_azure_limit(
+    message_count: int, expected_pages: list[int]
+) -> None:
+    """Bound Queue receives for empty, partial, and 1,000-event executions."""
+    storage = storage_with(json.dumps(approved_event()))
+    messages = [
+        SimpleNamespace(
+            id=f"message-{index}",
+            pop_receipt=f"receipt-{index}",
+            content=json.dumps(approved_event(f"event-{index}")),
+        )
+        for index in range(message_count)
+    ]
+    storage.queue = PagingQueue(messages)
+
+    counts = storage.process(message_count or 1000)
+
+    assert counts["received"] == message_count
+    assert counts["persisted"] == message_count
+    assert storage.queue.page_sizes == expected_pages
+    assert all(size <= 32 for size in storage.queue.page_sizes)
+    assert storage.queue.visibility_timeouts == [
+        MESSAGE_VISIBILITY_TIMEOUT_SECONDS
+    ] * len(expected_pages)
+    assert len(storage.queue.deleted) == message_count
+
+
+def test_process_enforces_a_total_limit_across_pages() -> None:
+    """Leave excess messages visible for a later bounded manual execution."""
+
+    storage = storage_with(json.dumps(approved_event()))
+    storage.queue = PagingQueue(
+        [
+            SimpleNamespace(
+                id=f"message-{index}",
+                pop_receipt=f"receipt-{index}",
+                content=json.dumps(approved_event(f"event-{index}")),
+            )
+            for index in range(64)
+        ]
+    )
+
+    counts = storage.process(33)
+
+    assert counts["received"] == 33
+    assert storage.queue.page_sizes == [32, 1]
+    assert len(storage.queue.messages) == 31
+
+
+@pytest.mark.parametrize("maximum_messages", [0, 1001])
+def test_process_rejects_an_unsafe_total_limit(maximum_messages: int) -> None:
+    storage = storage_with(json.dumps(approved_event()))
+
+    with pytest.raises(ValueError, match="maximum_messages"):
+        storage.process(maximum_messages)
 
 
 def test_job_identity_publishes_baseline_evidence_idempotently(tmp_path: Path) -> None:

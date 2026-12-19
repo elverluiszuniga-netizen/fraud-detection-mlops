@@ -69,7 +69,7 @@ en reposo. Una carga de 4 workers x 150 solicitudes terminó sin error.
 
 ## Decisión y controles
 
-Se selecciona `debian:bookworm-slim@sha256:e67eeead…` como runtime mínimo. El
+Se selecciona `debian:bookworm-slim@sha256:8fc23199…` como runtime mínimo. El
 builder conserva Python 3.14.5 y `uv.lock`; el runtime recibe sólo Python,
 `/opt/venv`, la aplicación y las bibliotecas ABI necesarias (`libffi8`,
 `libgomp1`, `libssl3` y certificados CA). El contenedor se ejecuta como
@@ -83,6 +83,19 @@ días. No hay exclusiones por severidad ni por paquete. El `apt-get upgrade`
 aplica parches disponibles de Bookworm; como los índices APT evolucionan, el
 hash del inventario `f7538a…` impide publicar un cambio no revisado y exige
 actualizar explícitamente la evidencia.
+
+### Revisión 2026-12-19
+
+El digest Bookworm se actualizó localmente a
+`8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c`.
+El Security Tracker de Debian marca Bookworm como corregido para
+`CVE-2026-150246`; la imagen actualizada ya no recibió los hallazgos Trivy de
+`login` y `passwd`. La revisión no autoriza promoción: `CVE-2026-91094` sigue
+afectando `dpkg 1.21.23` en Bookworm y no tiene corrección para esa release.
+Se incorporó una excepción individual para `dpkg 1.21.23` sólo en el
+Monitoring Job, aprobada hasta 2027-01-12 y revocable ante una corrección
+Bookworm, cambio de componente o nueva ruta de procesamiento de paquetes.
+No cubre la API y no se creó un VEX nuevo.
 
 Para CVE-2023-45853, el tracker de Debian informa que Bookworm no construye el
 MiniZip vulnerable. `security/vex/bookworm-minimal.openvex.json` declara sólo

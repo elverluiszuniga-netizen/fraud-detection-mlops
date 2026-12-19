@@ -62,3 +62,35 @@ publicado. Antes de cualquier publicación o despliegue, CI debe reconstruir,
 exportar, escanear, generar SBOM, validar VEX/política y atestar el digest que
 efectivamente se vaya a usar. Un nuevo resultado High/Critical, una huella
 distinta o un vencimiento exige detenerse y solicitar una nueva decisión.
+
+## Remediación local posterior: Bookworm actualizado (19 de diciembre de 2026)
+
+El runtime se actualizó localmente al digest oficial
+`debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c`.
+La imagen de Job resultante fue `sha256:0c8256f856d331f4743d809b8267e56e42656d016f232598f3c8cf206098ac36`,
+con 203 componentes CycloneDX, inventario Debian
+`9d90261384d5ca298c161608b36104c29d908221727dd7b883fef3407a668b6c`,
+UID 10001 y champion `44a20bc…6f220e4` (24 rondas, umbral 0.5).
+
+Trivy 0.68.2 redujo el resultado de 11 High a 9 High y un Critical:
+desaparecieron los dos hallazgos de `login` y `passwd` para
+`CVE-2026-150246`. El Debian Security Tracker clasifica Bookworm como
+**fixed** para ese CVE; fue una correlación incorrecta de Trivy contra el
+backport Debian. No se añadió un VEX para ello. Los ocho High preautorizados
+y el VEX verificable de zlib permanecen sin cambios ni extensión.
+
+`CVE-2026-91094` en `dpkg 1.21.23` continúa bloqueando el gate. Debian marca
+Bookworm como vulnerable y pospuesto; la corrección `1.23.12` sólo está en
+forky/sid. La explotación requiere una fuente 3.0 (quilt) maliciosa, enlaces
+controlados y un parche que falle. El Job no ejecuta `dpkg-source`, no acepta
+fuentes Debian, opera non-root y no expone shell. Una simulación APT mostró
+que retirar `dpkg` rompería `dash`, `grep`, `gzip` y `perl-base`; no se hizo.
+El riesgo residual es bajo y fue aceptado de forma individual para el
+Monitoring Job por `elverluiszuniga-netizen`, hasta **2027-01-12**. La decisión
+se revoca antes si Bookworm publica una corrección, cambia `dpkg`, aparece una
+ruta de procesamiento de paquetes fuente o el rescaneo revela un hallazgo
+adicional. No cubre la API ni otros artefactos.
+
+La API Azure activa, por digest `sha256:26d052260f6c3e29cf73c5106e36e111bbd502375336a5ce5b6c7a198132e6c1`,
+fue consultada sólo en lectura y escaneada localmente. Conserva los tres
+hallazgos investigados: `dpkg` y los dos falsos positivos de `login/passwd`.

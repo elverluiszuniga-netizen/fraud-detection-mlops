@@ -1,16 +1,17 @@
 {
   "schema_version": 1,
   "artifact": {
-    "reference": "fraud-detection-mlops:phase6-monitoring",
-    "local_image_id": "sha256:a912452bb50657c16ff11df0b87b772a565b23a62b64e811d7a840fc08743e0b",
-    "runtime_base": "debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e",
-    "inventory_sha256": "f7538a873306a10f9a9616577899a391b3628d5388189d9e092b52d19901d7af",
+    "reference": "fraud-detection-mlops-monitoring:phase6-bookworm-remediated",
+    "local_image_id": "sha256:0c8256f856d331f4743d809b8267e56e42656d016f232598f3c8cf206098ac36",
+    "runtime_base": "debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c",
+    "inventory_sha256": "9d90261384d5ca298c161608b36104c29d908221727dd7b883fef3407a668b6c",
     "sbom_format": "CycloneDX",
     "sbom_components": 203
   },
-  "issued_on": "2026-12-14",
-  "approval_reference": "User authorization dated 2026-12-14",
+  "issued_on": "2026-12-19",
+  "approval_reference": "User authorization dated 2026-12-19: Monitoring Job only",
   "exceptions": [
+    {"cve":"CVE-2026-91094","package":"dpkg","installed_version":"1.21.23","severity":"HIGH","residual_risk":"low","approved_by":"elverluiszuniga-netizen","expires_on":"2027-01-12","controls":["Monitoring Job only; no API scope","non-root runtime and no shell endpoint","no dpkg-source or Debian source-package processing","champion and application artifacts are root-owned","weekly rescan; revoke on Bookworm fix, package-version change, or new package-processing path"]},
     {"cve":"CVE-2026-41992","package":"gzip","installed_version":"1.12-1","severity":"HIGH","residual_risk":"low","approved_by":"elverluiszuniga-netizen","expires_on":"2027-01-12","controls":["non-root runtime","no file-decompression endpoint","weekly rescan"]},
     {"cve":"CVE-2026-54369","package":"libacl1","installed_version":"2.3.1-3","severity":"HIGH","residual_risk":"low","approved_by":"elverluiszuniga-netizen","expires_on":"2027-01-12","controls":["non-root runtime","no ACL API use","weekly rescan"]},
     {"cve":"CVE-2026-16742","package":"libsystemd0","installed_version":"252.39-1~deb12u2","severity":"HIGH","residual_risk":"low","approved_by":"elverluiszuniga-netizen","expires_on":"2027-01-12","controls":["no systemd-homed","non-root runtime","weekly rescan"]},

@@ -58,6 +58,9 @@ param deploymentId string = 'unknown'
 @description('User-assigned identity with queue-sender permissions for the API producer.')
 param monitoringProducerIdentityResourceId string = ''
 
+@description('Client ID for the API queue-sender identity. Required by DefaultAzureCredential when capture is enabled.')
+param monitoringProducerIdentityClientId string = ''
+
 var environmentName = '${namePrefix}-aca-env'
 var appName = '${namePrefix}-fraud-api'
 var storageName = toLower('${namePrefix}mlops${uniqueString(resourceGroup().id)}')
@@ -151,6 +154,10 @@ resource api 'Microsoft.App/containerApps@2025-01-01' = {
             {
               name: 'MONITORING_QUEUE_URL'
               value: monitoringQueueUrl
+            }
+            {
+              name: 'AZURE_CLIENT_ID'
+              value: monitoringProducerIdentityClientId
             }
             {
               name: 'DEPLOYMENT_ID'

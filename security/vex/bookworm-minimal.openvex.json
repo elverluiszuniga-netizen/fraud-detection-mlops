@@ -10,7 +10,7 @@
       "vulnerability": {"name": "CVE-2023-45853"},
       "products": [
         {
-          "@id": "pkg:oci/fraud-detection-mlops@phase6-api?repository_url=ghcr.io/elverluiszuniga-netizen/fraud-detection-mlops"
+          "@id": "pkg:oci/fraud-detection-mlops@phase6-api-remediated?repository_url=ghcr.io/elverluiszuniga-netizen/fraud-detection-mlops"
         }
       ],
       "status": "not_affected",
@@ -20,9 +20,10 @@
       "x_fraud_runtime": {
         "package": "zlib1g",
         "installed_version": "1:1.2.13.dfsg-1+deb12u1",
-        "runtime_base": "debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e",
+        "runtime_base": "debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c",
         "champion_sha256": "44a20bc0e2abbd276ae94790db404248d2ab2c5d01025b00b2e4f935b6f220e4",
-        "local_image_id": "sha256:57d9390b17e823e2953b9fc6db20745b3da7cee0850d5aedd92b80c231dee4f6"
+        "local_image_id": "sha256:177abe1f97692cc55ab0b7b781cf57f719ef5689f87e3869a12d41868f56f675",
+        "inventory_sha256": "722c38271aa707a70790bbfbc95fda5d62f6cdf89b1be1e5d2a311732c6e0075"
       }
     }
   ]

@@ -108,11 +108,7 @@ jobs:
           output: monitoring-sbom.cdx.json
           exit-code: "0"
 
-      # The API has a separately tracked, unapproved dpkg finding. Keep its
-      # evidence visible without allowing it to publish an API image or block
-      # a Monitoring Job-only release.
-      - name: Record unresolved API security policy
-        continue-on-error: true
+      - name: Verify API security decisions, inventory, and VEX
         run: |
           inventory_sha256=$(docker run --rm --user root fraud-detection-mlops:ci sh -c "dpkg-query -W -f='\${binary:Package}\t\${Version}\n' | sort | sha256sum | cut -d ' ' -f1")
           uv run python .github/scripts/validate_security_exceptions.py \
@@ -183,8 +179,8 @@ jobs:
         if: always()
         run: docker rm --force fraud-api-ci || true
 
-  publish:
-    name: Publish security-gated Monitoring Job to private GHCR
+  publish_api:
+    name: Publish security-gated API to private GHCR
     needs: validate
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-24.04
@@ -208,66 +204,66 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Publish the isolated monitoring Job image
-        id: push_monitoring
+      - name: Publish the API image
+        id: push_api
         uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83
         with:
           context: .
-          target: monitoring-runtime
+          target: runtime
           platforms: linux/amd64
           push: true
-          tags: ${{ env.MONITORING_IMAGE_NAME }}:sha-${{ github.sha }}
+          tags: ${{ env.IMAGE_NAME }}:sha-${{ github.sha }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.version=${{ github.sha }}
-            org.opencontainers.image.title=fraud-detection-mlops-monitoring
+            org.opencontainers.image.title=fraud-detection-mlops
           provenance: mode=max
           sbom: true
 
-      - name: Scan published monitoring Job digest
+      - name: Scan published API digest
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
         with:
-          image-ref: ${{ env.MONITORING_IMAGE_NAME }}@${{ steps.push_monitoring.outputs.digest }}
+          image-ref: ${{ env.IMAGE_NAME }}@${{ steps.push_api.outputs.digest }}
           format: json
-          output: trivy-published-monitoring.json
+          output: trivy-published-api.json
           exit-code: "0"
           ignore-unfixed: false
           severity: HIGH,CRITICAL
           vuln-type: os,library
 
-      - name: Generate published monitoring Job SBOM
+      - name: Generate published API SBOM
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
         with:
-          image-ref: ${{ env.MONITORING_IMAGE_NAME }}@${{ steps.push_monitoring.outputs.digest }}
+          image-ref: ${{ env.IMAGE_NAME }}@${{ steps.push_api.outputs.digest }}
           format: cyclonedx
-          output: published-monitoring-sbom.cdx.json
+          output: published-api-sbom.cdx.json
           exit-code: "0"
 
-      - name: Verify published Monitoring Job digest, champion, VEX, and decisions
+      - name: Verify published API digest, champion, VEX, and decisions
         run: |
-          monitoring_reference="${MONITORING_IMAGE_NAME}@${{ steps.push_monitoring.outputs.digest }}"
-          docker pull "$monitoring_reference"
-          test "$(docker run --rm --entrypoint sha256sum "$monitoring_reference" /app/app/artifacts/XGBoost.ubj | awk '{print $1}')" = "$CHAMPION_SHA256"
-          monitoring_inventory=$(docker run --rm --user root "$monitoring_reference" sh -c "dpkg-query -W -f='\${binary:Package}\t\${Version}\n' | sort | sha256sum | cut -d ' ' -f1")
-          python .github/scripts/validate_security_exceptions.py --report trivy-published-monitoring.json --exceptions security/exceptions/bookworm-monitoring-job.json --vex security/vex/bookworm-monitoring-job.openvex.json --inventory-sha256 "$monitoring_inventory"
-          docker run --rm --entrypoint python --volume "$PWD/.github/scripts:/checks:ro" "$monitoring_reference" /checks/verify_zlib_vex.py
+          api_reference="${IMAGE_NAME}@${{ steps.push_api.outputs.digest }}"
+          docker pull "$api_reference"
+          test "$(docker run --rm --entrypoint sha256sum "$api_reference" /app/app/artifacts/XGBoost.ubj | awk '{print $1}')" = "$CHAMPION_SHA256"
+          api_inventory=$(docker run --rm --user root "$api_reference" sh -c "dpkg-query -W -f='\${binary:Package}\t\${Version}\n' | sort | sha256sum | cut -d ' ' -f1")
+          python .github/scripts/validate_security_exceptions.py --report trivy-published-api.json --exceptions security/exceptions/bookworm-minimal.json --vex security/vex/bookworm-minimal.openvex.json --inventory-sha256 "$api_inventory"
+          docker run --rm --entrypoint python --volume "$PWD/.github/scripts:/checks:ro" "$api_reference" /checks/verify_zlib_vex.py
 
-      - name: Preserve published-digest security evidence
+      - name: Preserve published API security evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: trivy-published-monitoring-${{ github.run_id }}
+          name: trivy-published-api-${{ github.run_id }}
           path: |
-            trivy-published-monitoring.json
-            published-monitoring-sbom.cdx.json
+            trivy-published-api.json
+            published-api-sbom.cdx.json
           if-no-files-found: error
           retention-days: 35
 
       # v4.1.0. The package remains private; visibility is an explicit post-remediation decision.
-      - name: Attest the published monitoring digest
+      - name: Attest the published API digest
         uses: actions/attest@59d89421af93a897026c735860bf21b6eb4f7b26
         with:
-          subject-name: ${{ env.MONITORING_IMAGE_NAME }}
-          subject-digest: ${{ steps.push_monitoring.outputs.digest }}
+          subject-name: ${{ env.IMAGE_NAME }}
+          subject-digest: ${{ steps.push_api.outputs.digest }}
           push-to-registry: true

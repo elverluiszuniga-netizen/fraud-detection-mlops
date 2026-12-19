@@ -90,12 +90,14 @@ El digest Bookworm se actualizó localmente a
 `8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c`.
 El Security Tracker de Debian marca Bookworm como corregido para
 `CVE-2026-150246`; la imagen actualizada ya no recibió los hallazgos Trivy de
-`login` y `passwd`. La revisión no autoriza promoción: `CVE-2026-91094` sigue
-afectando `dpkg 1.21.23` en Bookworm y no tiene corrección para esa release.
-Se incorporó una excepción individual para `dpkg 1.21.23` sólo en el
-Monitoring Job, aprobada hasta 2027-01-12 y revocable ante una corrección
-Bookworm, cambio de componente o nueva ruta de procesamiento de paquetes.
-No cubre la API y no se creó un VEX nuevo.
+`login` y `passwd`. `CVE-2026-91094` sigue afectando `dpkg 1.21.23` en
+Bookworm y no tiene corrección para esa release. La autorización posterior
+creó una excepción individual **distinta** para la API candidata
+`phase6-api-remediated`, ligada a su ID local, archivo exportado, digest de
+base e inventario canónico. Expira el 2027-01-12 y se revoca ante corrección
+Bookworm, cambio de componente o nueva ruta de procesamiento de paquetes. No
+cubre el Job ni otros artefactos; el Job mantiene su propia excepción. No se
+creó un VEX para `dpkg`.
 
 Para CVE-2023-45853, el tracker de Debian informa que Bookworm no construye el
 MiniZip vulnerable. `security/vex/bookworm-minimal.openvex.json` declara sólo

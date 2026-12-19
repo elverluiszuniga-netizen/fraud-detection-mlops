@@ -50,6 +50,11 @@ def main() -> None:
         assert status == 200, f"{path} returned {status}"
     status, _ = request_json(base_url, "/docs", decode_json=False)
     assert status == 200, f"/docs returned {status}"
+    monitor_status, monitor_body = request_json(base_url, "/monitor")
+    assert monitor_status == 200, f"/monitor returned {monitor_status}"
+    assert isinstance(monitor_body, dict)
+    assert monitor_body["capture_state"] in {"configured", "not_configured"}
+    assert monitor_body["statistical_monitoring"] == "local_validated_not_continuous"
     missing_metrics_status, _ = request_json(base_url, "/metrics", decode_json=False)
     assert missing_metrics_status == 401
     invalid_metrics_status, _ = request_json(

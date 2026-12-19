@@ -34,6 +34,7 @@ output blobServiceUrl string = storage.outputs.blobServiceUrl
 output eventsContainerName string = storage.outputs.eventsContainerName
 output reportsContainerName string = storage.outputs.reportsContainerName
 output producerIdentityResourceId string = producerIdentity.outputs.resourceId
+output producerIdentityClientId string = producerIdentity.outputs.clientId
 output producerPrincipalId string = producerIdentity.outputs.principalId
 output jobIdentityResourceId string = jobIdentity.outputs.resourceId
 output jobPrincipalId string = jobIdentity.outputs.principalId

@@ -56,8 +56,11 @@ no corresponde una excepción ni un VEX nuevo.
 
 En contraste, `CVE-2026-91094` afecta `dpkg 1.21.23` en Bookworm. Aunque el
 servicio non-root no usa `dpkg-source`, retirar `dpkg` rompe dependencias
-esenciales. La solución correcta es bloquear la promoción y documentar el
-riesgo, no eliminar archivos para alterar el escáner.
+esenciales. Sólo tras una autorización explícita puede aceptarse temporalmente
+el riesgo bajo, con una excepción individual que enumere CVE, paquete, versión,
+inventario y artefacto exactos, tenga fecha de vencimiento y defina revocación.
+La excepción de la API candidata no cubre el Job: cada artefacto debe tener su
+propia decisión. Nunca se eliminan archivos para alterar el escáner.
 
 ## Operación segura
 

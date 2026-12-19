@@ -7,6 +7,18 @@ on:
         description: 'Validated commit SHA whose immutable images will be deployed'
         required: true
         type: string
+      monitoring_producer_identity_resource_id:
+        description: 'Existing API Queue-sender user-assigned identity resource ID'
+        required: true
+        type: string
+      monitoring_producer_client_id:
+        description: 'Client ID of the existing API Queue-sender identity'
+        required: true
+        type: string
+      monitoring_queue_url:
+        description: 'Existing monitoring Queue URL; no storage key or SAS token'
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -67,6 +79,25 @@ jobs:
             --source-digest "$TARGET_SHA" \
             --deny-self-hosted-runners
 
+      - name: Validate monitoring deployment inputs
+        env:
+          PRODUCER_ID: ${{ inputs.monitoring_producer_identity_resource_id }}
+          PRODUCER_CLIENT_ID: ${{ inputs.monitoring_producer_client_id }}
+          QUEUE_URL: ${{ inputs.monitoring_queue_url }}
+        run: |
+          case "$PRODUCER_ID" in
+            /subscriptions/*/resource[gG]roups/*/providers/Microsoft.ManagedIdentity/userAssignedIdentities/*) ;;
+            *) echo 'Invalid managed identity resource ID' >&2; exit 1 ;;
+          esac
+          case "$PRODUCER_CLIENT_ID" in
+            ????????-????-????-????-????????????) ;;
+            *) echo 'Invalid managed identity client ID' >&2; exit 1 ;;
+          esac
+          case "$QUEUE_URL" in
+            https://*.queue.core.windows.net/*) ;;
+            *) echo 'Invalid Azure Queue URL' >&2; exit 1 ;;
+          esac
+
       # v2.3.0
       - uses: Azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5
         with:
@@ -74,7 +105,7 @@ jobs:
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
-      - name: Deploy a new secure revision
+      - name: Deploy and validate the immutable API revision before capture
         id: deploy
         env:
           IMAGE_REFERENCE: ${{ steps.image.outputs.reference }}
@@ -84,6 +115,12 @@ jobs:
             --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
             --name "${{ vars.AZURE_CONTAINER_APP }}" \
             --image "$IMAGE_REFERENCE" \
+            --remove-env-vars \
+              DEPLOYMENT_ID \
+              MONITORING_QUEUE_URL \
+              AZURE_CLIENT_ID \
+              MONITORING_CAPTURE_TIMEOUT_SECONDS \
+              MONITORING_CAPTURE_ATTEMPTS \
             --set-env-vars "RELEASE_ID=$TARGET_SHA" \
             --output none
           fqdn=$(az containerapp show \
@@ -99,7 +136,7 @@ jobs:
           echo "base_url=https://$fqdn" >> "$GITHUB_OUTPUT"
           echo "revision=$revision" >> "$GITHUB_OUTPUT"
 
-      - name: Validate readiness, security, and prediction parity
+      - name: Validate readiness, security, and prediction parity before capture
         env:
           API_BASE_URL: ${{ steps.deploy.outputs.base_url }}
           METRICS_BEARER_TOKEN: ${{ secrets.METRICS_BEARER_TOKEN }}
@@ -120,6 +157,70 @@ jobs:
           test "$(curl --silent --show-error -H "Authorization: Bearer $METRICS_BEARER_TOKEN" "$API_BASE_URL/metrics" | grep -c 'fraud_api_http_requests_total')" -gt 0
           test "$(python -c "print('x' * 65537)" | curl --silent --output /dev/null --write-out '%{http_code}' -H 'Content-Type: application/json' --data-binary @- "$API_BASE_URL/predict")" = '413'
 
+      - name: Attach existing producer identity and enable minimized capture
+        id: capture
+        env:
+          IMAGE_REFERENCE: ${{ steps.image.outputs.reference }}
+          TARGET_SHA: ${{ inputs.commit_sha }}
+          PRODUCER_ID: ${{ inputs.monitoring_producer_identity_resource_id }}
+          PRODUCER_CLIENT_ID: ${{ inputs.monitoring_producer_client_id }}
+          QUEUE_URL: ${{ inputs.monitoring_queue_url }}
+        run: |
+          az containerapp identity assign \
+            --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
+            --name "${{ vars.AZURE_CONTAINER_APP }}" \
+            --user-assigned "$PRODUCER_ID" \
+            --output none
+          az containerapp update \
+            --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
+            --name "${{ vars.AZURE_CONTAINER_APP }}" \
+            --set-env-vars \
+              "RELEASE_ID=$TARGET_SHA" \
+              "DEPLOYMENT_ID=$IMAGE_REFERENCE" \
+              "MONITORING_QUEUE_URL=$QUEUE_URL" \
+              "AZURE_CLIENT_ID=$PRODUCER_CLIENT_ID" \
+              'MONITORING_CAPTURE_TIMEOUT_SECONDS=1' \
+              'MONITORING_CAPTURE_ATTEMPTS=2' \
+            --output none
+          image=$(az containerapp show \
+            --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
+            --name "${{ vars.AZURE_CONTAINER_APP }}" \
+            --query 'properties.template.containers[0].image' --output tsv)
+          test "$image" = "$IMAGE_REFERENCE"
+          identity=$(az containerapp identity show \
+            --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
+            --name "${{ vars.AZURE_CONTAINER_APP }}" \
+            --query "userAssignedIdentities['$PRODUCER_ID'].clientId" --output tsv)
+          test "$identity" = "$PRODUCER_CLIENT_ID"
+          fqdn=$(az containerapp show \
+            --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
+            --name "${{ vars.AZURE_CONTAINER_APP }}" \
+            --query 'properties.configuration.ingress.fqdn' --output tsv)
+          revision=$(az containerapp show \
+            --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
+            --name "${{ vars.AZURE_CONTAINER_APP }}" \
+            --query 'properties.latestRevisionName' --output tsv)
+          echo "base_url=https://$fqdn" >> "$GITHUB_OUTPUT"
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+
+      - name: Validate configured capture without exposing credentials
+        env:
+          API_BASE_URL: ${{ steps.capture.outputs.base_url }}
+          METRICS_BEARER_TOKEN: ${{ secrets.METRICS_BEARER_TOKEN }}
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent --show-error "$API_BASE_URL/ready"; then
+              break
+            fi
+            sleep 2
+            if [ "$attempt" = "60" ]; then
+              echo 'Capture revision did not become ready' >&2
+              exit 1
+            fi
+          done
+          test "$(curl --fail --silent --show-error "$API_BASE_URL/monitor" | python -c "import json,sys; print(json.load(sys.stdin)['capture_state'])")" = configured
+          test "$(curl --silent --show-error -H "Authorization: Bearer $METRICS_BEARER_TOKEN" "$API_BASE_URL/metrics" | grep -c 'fraud_api_monitoring_capture_events_total')" -gt 0
+
       - name: Record deployment traceability
         run: |
           {
@@ -127,6 +228,7 @@ jobs:
             echo
             echo "- Commit: \`${{ inputs.commit_sha }}\`"
             echo "- Digest: \`${{ steps.image.outputs.digest }}\`"
-            echo "- Revision: \`${{ steps.deploy.outputs.revision }}\`"
-            echo "- URL: ${{ steps.deploy.outputs.base_url }}"
+            echo "- Revision before capture: \`${{ steps.deploy.outputs.revision }}\`"
+            echo "- Revision with capture: \`${{ steps.capture.outputs.revision }}\`"
+            echo "- URL: ${{ steps.capture.outputs.base_url }}"
           } >> "$GITHUB_STEP_SUMMARY"

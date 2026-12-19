@@ -139,6 +139,7 @@ module inferenceService 'main.bicep' = {
     monitoringQueueUrl: enableMonitoring ? monitoringStorage!.outputs.queueUrl : ''
     deploymentId: containerImage
     monitoringProducerIdentityResourceId: enableMonitoring ? monitoringProducerIdentity!.outputs.resourceId : ''
+    monitoringProducerIdentityClientId: enableMonitoring ? monitoringProducerIdentity!.outputs.clientId : ''
   }
 }
 

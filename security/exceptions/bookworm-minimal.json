@@ -1,11 +1,12 @@
 {
   "schema_version": 1,
   "artifact": {
-    "reference": "fraud-detection-mlops:phase6-api",
-    "local_image_id": "sha256:57d9390b17e823e2953b9fc6db20745b3da7cee0850d5aedd92b80c231dee4f6",
-    "runtime_base": "debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e",
+    "reference": "fraud-detection-mlops:phase6-api-remediated",
+    "local_image_id": "sha256:177abe1f97692cc55ab0b7b781cf57f719ef5689f87e3869a12d41868f56f675",
+    "archive_sha256": "8e01e19eca7c9cbaee7b70cd420a71c7e1977c5baa935d17b05b189a33f58a19",
+    "runtime_base": "debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c",
     "champion_sha256": "44a20bc0e2abbd276ae94790db404248d2ab2c5d01025b00b2e4f935b6f220e4",
-    "inventory_sha256": "f7538a873306a10f9a9616577899a391b3628d5388189d9e092b52d19901d7af"
+    "inventory_sha256": "722c38271aa707a70790bbfbc95fda5d62f6cdf89b1be1e5d2a311732c6e0075"
   },
   "issued_on": "2026-12-13",
   "approval_reference": "User authorization dated 2026-12-13",
@@ -89,6 +90,21 @@
       "approved_by": "elverluiszuniga-netizen",
       "expires_on": "2027-01-12",
       "controls": ["no Perl execution path", "non-root runtime", "weekly rescan"]
+    },
+    {
+      "cve": "CVE-2026-91094",
+      "package": "dpkg",
+      "installed_version": "1.21.23",
+      "severity": "HIGH",
+      "residual_risk": "low",
+      "approved_by": "elverluiszuniga-netizen",
+      "approved_on": "2026-12-19",
+      "expires_on": "2027-01-12",
+      "artifact_scope": "fraud-detection-mlops:phase6-api-remediated; sha256:177abe1f97692cc55ab0b7b781cf57f719ef5689f87e3869a12d41868f56f675; inventory_sha256:722c38271aa707a70790bbfbc95fda5d62f6cdf89b1be1e5d2a311732c6e0075",
+      "applicability": "dpkg is installed in the Bookworm runtime and the Debian tracker marks 1.21.23 vulnerable; the API does not invoke dpkg or dpkg-source.",
+      "conditions_for_exploitation": "An attacker must cause unpacking of an attacker-controlled Debian 3.0 quilt source package containing .pc symlinks and a patch that fails to apply.",
+      "controls": ["non-root appuser", "no shell, package-management, upload, or source-package endpoint", "root-owned application and champion files", "bounded Pydantic JSON contract", "weekly rescan"],
+      "revocation_conditions": ["a fixed Bookworm package becomes available", "the image inventory or base digest changes", "an endpoint or dependency can invoke dpkg-source or process Debian source packages", "the exception expires"]
     }
   ]
 }

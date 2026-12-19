@@ -16,10 +16,9 @@ Repositorio público: <https://github.com/elverluiszuniga-netizen/fraud-detectio
 El 14 de diciembre de 2026 (Lima), `/health`, `/ready`, `/docs` y
 `/openapi.json` respondieron `200`; un `POST /predict` sintético respondió
 `200` con score `0.8839432597160339`, clase `true` y umbral `0.5`. `/metrics`
-respondió `401` sin credencial, como corresponde. La versión académica local
-incorpora `GET /monitor`; la revisión Azure publicada todavía responde `404`
-hasta que se autorice publicar y desplegar el commit final. No se oculta esa
-diferencia.
+respondió `401` sin credencial, como corresponde. El código incorpora `GET
+/monitor`; su activación en Azure se realiza únicamente mediante el CD manual
+por digest atestado y no se declara completa antes de su validación remota.
 
 ## Integración continua y versionado
 
@@ -49,7 +48,7 @@ revisar su workflow y su informe Trivy.
 
 ## Gate de seguridad del runtime
 
-El runtime productivo es `debian:bookworm-slim` fijado por digest. Cada ejecución de CI y el escaneo semanal del lunes 03:17 UTC generan un informe Trivy JSON y un SBOM CycloneDX, retenidos 35 días. El gate falla ante cualquier hallazgo High/Critical salvo ocho excepciones High exactas, de riesgo bajo y hasta el 12 de enero de 2027, o el VEX exacto de zlib validado contra la ausencia de MiniZip. No hay exclusiones generales.
+El runtime productivo es `debian:bookworm-slim` fijado por digest. Cada ejecución de CI y el escaneo semanal del lunes 03:17 UTC generan un informe Trivy JSON y un SBOM CycloneDX, retenidos 35 días. El gate falla ante cualquier hallazgo High/Critical salvo nueve excepciones High exactas, de riesgo bajo y hasta el 12 de enero de 2027, o el VEX exacto de zlib validado contra la ausencia de MiniZip. No hay exclusiones generales.
 
 Los controles y su evidencia están en [security/exceptions/bookworm-minimal.json](security/exceptions/bookworm-minimal.json), [security/vex/bookworm-minimal.openvex.json](security/vex/bookworm-minimal.openvex.json) y [ADR 004](docs/decisions/004_runtime_security_evaluation.md). Si una excepción expira, aparece una vulnerabilidad nueva o cambia el inventario, la publicación queda bloqueada automáticamente.
 
@@ -149,7 +148,7 @@ La Fase 2 verificó por HTTP local `/health`, `/ready`, `/predict`, `/metrics` y
 
 ## Contenedor Linux amd64
 
-La imagen usa un builder `python:3.14.5-slim-bookworm` fijado al digest `sha256:a9bee15510a364124aa24692899d269835683b883de42f7ebec8c293cf679ccb` y un runtime `debian:bookworm-slim` fijado a `sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c`. El build multietapa instala las dependencias runtime desde `uv.lock`, ejecuta las pruebas en una etapa Linux separada y deja fuera de la imagen final las herramientas de build y test. `libgomp1` conserva OpenMP para XGBoost; `libffi8`, `libssl3` y certificados CA conservan extensiones nativas y TLS. El Monitoring Job conserva una excepción individual, temporal y limitada para `CVE-2026-91094` en `dpkg 1.21.23`, con vencimiento 2027-01-12; la API no está cubierta por ella.
+La imagen usa un builder `python:3.14.5-slim-bookworm` fijado al digest `sha256:a9bee15510a364124aa24692899d269835683b883de42f7ebec8c293cf679ccb` y un runtime `debian:bookworm-slim` fijado a `sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c`. El build multietapa instala las dependencias runtime desde `uv.lock`, ejecuta las pruebas en una etapa Linux separada y deja fuera de la imagen final las herramientas de build y test. `libgomp1` conserva OpenMP para XGBoost; `libffi8`, `libssl3` y certificados CA conservan extensiones nativas y TLS. La API candidata y el Monitoring Job tienen excepciones **separadas**, temporales y ligadas a su propio inventario para `CVE-2026-91094` en `dpkg 1.21.23`, con vencimiento 2027-01-12; ninguna cubre otros artefactos.
 
 Construir la etapa que prueba el proyecto en Linux amd64:
 

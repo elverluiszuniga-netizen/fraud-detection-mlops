@@ -69,7 +69,7 @@ El runtime se actualizó localmente al digest oficial
 `debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c`.
 La imagen de Job resultante fue `sha256:0c8256f856d331f4743d809b8267e56e42656d016f232598f3c8cf206098ac36`,
 con 203 componentes CycloneDX, inventario Debian
-`9d90261384d5ca298c161608b36104c29d908221727dd7b883fef3407a668b6c`,
+`722c38271aa707a70790bbfbc95fda5d62f6cdf89b1be1e5d2a311732c6e0075`,
 UID 10001 y champion `44a20bc…6f220e4` (24 rondas, umbral 0.5).
 
 Trivy 0.68.2 redujo el resultado de 11 High a 9 High y un Critical:
@@ -78,6 +78,12 @@ desaparecieron los dos hallazgos de `login` y `passwd` para
 **fixed** para ese CVE; fue una correlación incorrecta de Trivy contra el
 backport Debian. No se añadió un VEX para ello. Los ocho High preautorizados
 y el VEX verificable de zlib permanecen sin cambios ni extensión.
+
+La huella de este Job se recalculó con el formato literal de CI
+`dpkg-query -W -f='${binary:Package}\t${Version}\n' | sort | sha256sum`:
+92 paquetes y `722c3827…e0075`. El valor local anterior `9d9026…` fue un
+artefacto no canónico causado por expansión de PowerShell y no se usa en la
+política ni como evidencia de publicación.
 
 `CVE-2026-91094` en `dpkg 1.21.23` continúa bloqueando el gate. Debian marca
 Bookworm como vulnerable y pospuesto; la corrección `1.23.12` sólo está en

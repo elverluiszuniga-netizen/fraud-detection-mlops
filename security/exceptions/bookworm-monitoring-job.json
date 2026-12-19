@@ -4,7 +4,7 @@
     "reference": "fraud-detection-mlops-monitoring:phase6-bookworm-remediated",
     "local_image_id": "sha256:0c8256f856d331f4743d809b8267e56e42656d016f232598f3c8cf206098ac36",
     "runtime_base": "debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c",
-    "inventory_sha256": "9d90261384d5ca298c161608b36104c29d908221727dd7b883fef3407a668b6c",
+    "inventory_sha256": "722c38271aa707a70790bbfbc95fda5d62f6cdf89b1be1e5d2a311732c6e0075",
     "sbom_format": "CycloneDX",
     "sbom_components": 203
   },

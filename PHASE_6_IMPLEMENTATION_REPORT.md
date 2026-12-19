@@ -103,3 +103,43 @@ publicación y sus atestaciones ya son reales, pero el Job y la evidencia Azure
 Queue→Blob→Evidently siguen bloqueados por la incompatibilidad del entorno
 Express. El siguiente paso requiere una decisión explícita de arquitectura y
 coste; Fase 6 no está cerrada.
+
+## Addendum: publicación y validación controlada del Job (19 de diciembre de 2026)
+
+La afirmación histórica sobre el bloqueo Express ya no describe el estado
+actual. El Job se alojó posteriormente en el entorno ACA estándar
+`fdmlop-aca-monitoring-env`; la API permanece en su entorno y revisión
+anteriores. El commit `8faab01360dfdf6421541aa418903ad93876b6d4` separó los
+dos CDs: `test-and-build` sólo publica el Job y `deploy-monitoring-job` sólo
+actualiza ese Job mediante OIDC, SHA explícito y digest inmutable.
+
+| Control | Evidencia real |
+| --- | --- |
+| CI y publicación | [run 50491682988](https://github.com/elverluiszuniga-netizen/fraud-detection-mlops/actions/runs/50491682988) correcto: Ruff, 66 pruebas Linux, hash/paridad, Trivy, SBOM, VEX, política e informe completo. |
+| Artefacto promovido | Índice OCI `sha256:85ddd48ebf37c3dfcbf3950725c7ec73956a4502a10653507d6a0e3f1ccfc4b9`; manifiesto `linux/amd64` `sha256:d3ad2b8db08c5f0dac5e6f8d1ae29af73a4f561ffe28f21ad89f6853b1d350cd`. |
+| Procedencia | `gh attestation verify` pasó sobre el índice OCI y el SHA fuente. |
+| Despliegue aislado | [run 50492826961](https://github.com/elverluiszuniga-netizen/fraud-detection-mlops/actions/runs/50492826961) correcto en 49 s. Sólo cambió `fdmlop-monitoring-job`, que quedó `Manual`, `0.5` vCPU y `1Gi`; la API no cambió. |
+| Ejecución Azure | `fdmlop-monitoring-job-84yax42`: `Succeeded`, 13:26:41–13:27:40 UTC (59 s). Baseline: 2 objetos cargados idempotentemente. Procesamiento: 0 recibidos, 0 persistidos, 0 duplicados y 0 inválidos. Evidently: `not_run`, decisión `insufficient_data`. |
+
+La ejecución fue una validación real de inicio, autenticación de managed
+identity, carga de baseline y manejo de ventana vacía. **No** es evidencia de
+Queue→Blob, idempotencia de eventos ni drift: no había eventos en la cola y la
+identidad humana no tiene permisos de plano de datos (la lista de blobs fue
+denegada por RBAC, como está diseñado). Para demostrar ese tramo se necesita
+primero autorizar el despliegue de la captura de la API o un productor de prueba
+con privilegio de Queue estrictamente acotado; no se debe usar Shared Key ni
+otorgar acceso humano amplio.
+
+El inventario canónico del Job promovido es
+`722c38271aa707a70790bbfbc95fda5d62f6cdf89b1be1e5d2a311732c6e0075`
+(92 paquetes). El champion mantiene SHA-256
+`44a20bc0e2abbd276ae94790db404248d2ab2c5d01025b00b2e4f935b6f220e4`, 24
+rondas y umbral 0.5. La excepción nueva queda limitada a `dpkg 1.21.23`,
+`CVE-2026-91094`, este Job y el 2027-01-12. Cost Management aún devolvió
+coste `None`/sin moneda para el periodo consultado; se registran los 59 s de
+ejecución y se debe revisar el portal tras la latencia normal de facturación.
+
+La Fase 6 sigue abierta. Pendientes: actualizar la API por un CD independiente
+sin extender esta excepción, desplegar `/monitor` y la captura minimizada,
+autorizar un productor de prueba, probar Queue→Blob/Evidently con eventos
+reales, y decidir el alojamiento permanente de Prometheus/Grafana.

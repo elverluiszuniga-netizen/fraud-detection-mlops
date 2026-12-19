@@ -100,3 +100,23 @@ adicional. No cubre la API ni otros artefactos.
 La API Azure activa, por digest `sha256:26d052260f6c3e29cf73c5106e36e111bbd502375336a5ce5b6c7a198132e6c1`,
 fue consultada sólo en lectura y escaneada localmente. Conserva los tres
 hallazgos investigados: `dpkg` y los dos falsos positivos de `login/passwd`.
+
+## Promoción controlada del Monitoring Job (19 de diciembre de 2026)
+
+El CI reconstruyó el Job desde el commit
+`8faab01360dfdf6421541aa418903ad93876b6d4`, no reutilizó la imagen local, y
+publicó el índice OCI
+`sha256:85ddd48ebf37c3dfcbf3950725c7ec73956a4502a10653507d6a0e3f1ccfc4b9`
+(`linux/amd64`: `sha256:d3ad2b8db08c5f0dac5e6f8d1ae29af73a4f561ffe28f21ad89f6853b1d350cd`).
+El run `50491682988` regeneró Trivy, SBOM CycloneDX, VEX e inventario, y
+validó la política contra la huella canónica `722c3827…e0075`. La atestación
+del digest se verificó independientemente con `gh attestation verify` antes del
+CD OIDC `50492826961`.
+
+El resultado del escaneo mantiene ocho High preautorizados y el High individual
+`CVE-2026-91094/dpkg/1.21.23`; el Critical de zlib sigue cubierto sólo por el
+VEX MiniZip verificable. La excepción de dpkg no cubre la API, no es un falso
+positivo y expira el **2027-01-12**. Sus condiciones de revocación son:
+corrección de Bookworm, cambio de versión/inventario, nueva ruta que procese
+paquetes fuente Debian o nuevo hallazgo High/Critical. Los CVE de `login` y
+`passwd` no reaparecieron en el runtime actualizado y no tienen excepción.

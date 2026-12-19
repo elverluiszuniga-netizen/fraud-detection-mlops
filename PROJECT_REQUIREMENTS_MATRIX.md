@@ -93,6 +93,6 @@ por Fase 4. La evidencia remota está en la ejecución verde
 | Requisito | Estado | Evidencia verificada |
 |---|---|---|
 | R09 | Parcial | Captura minimizada, Prometheus/Grafana local, Storage Queue/Blob y RBAC de mínimo privilegio creados. Falta alojamiento independiente 24/7 de Prometheus/Grafana y evidencia remota final. |
-| R10 | Parcial bloqueado | Baseline reproducible, Job aislado y Evidently 0.7.23 validados en Linux. CI `49352708851` publicó/atestó los digests, pero Azure rechazó el Job: el entorno Express no admite `Microsoft.App/jobs`. Faltan ejecución Azure, reporte Blob y ventana real. |
-| R06 | Parcial para Fase 6 | Workflow separa validación/publicación del despliegue manual por SHA; CI `49352708851` verde reescaneó y atestó ambas imágenes. El despliegue del Job permanece bloqueado por la incompatibilidad Express, no por el gate. |
+| R10 | Parcial | Baseline, Job aislado y Evidently 0.7.23 validados en Linux. El Job en ACA estándar ejecutó correctamente el 19-dic (`84yax42`), cargó el baseline y aplicó `insufficient_data` para una cola vacía. Falta reporte Evidently sobre ventana con eventos reales, Queue→Blob y drift de producción. |
+| R06 | Cumplido para el Job | CI `50491682988` reconstruyó, reescaneó, generó SBOM/VEX y atestó el digest del Job; CD manual OIDC `50492826961` actualizó sólo ese componente. API y Job tienen workflows independientes. |
 | R08 | Se conserva | La API Fase 5 continúa saludable, con digest inmutable y escala 0–1; la fundación de monitoreo no la modificó. |

@@ -76,6 +76,22 @@ pruebas de carga. El workflow semanal conserva por 35 días tanto el informe
 Trivy completo como el SBOM CycloneDX, y genera procedencia/SBOM al publicar.
 Ninguna optimización de tamaño sustituye estas verificaciones.
 
+## Ejercicio resuelto: qué demuestra una ejecución vacía del Job
+
+Una ejecución controlada del Job en Azure con cola vacía finalizó en 59 s. Sus
+contadores fueron `received=0`, `persisted=0`, `duplicates=0` e `invalid=0`;
+la decisión fue `insufficient_data` y Evidently no se ejecutó. También cargó
+dos artefactos de baseline de forma idempotente con su managed identity.
+
+Eso demuestra el camino de arranque, autenticación y la protección contra una
+conclusión estadística sin muestra. No demuestra persistencia Queue→Blob,
+idempotencia de un evento ni drift. Para el ejercicio end-to-end hay que emitir
+un evento minimizado por el productor autorizado, ejecutar el Job en modo
+Manual, comprobar que el Blob existe antes del ack y repetir el mismo
+`event_id`; el segundo intento debe contar como duplicado sin crear otro Blob.
+Nunca se debe resolver esa práctica concediendo Shared Key o acceso humano
+amplio al Storage.
+
 ## Cierre de una publicación pública
 
 Publicar no es el último paso: se consulta cada versión de GHCR, se relacionan

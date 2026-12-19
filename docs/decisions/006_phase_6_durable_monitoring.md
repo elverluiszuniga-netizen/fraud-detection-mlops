@@ -54,3 +54,21 @@ Azure Container Apps Consumption con escala 0–1.
   esta decisión no puede materializarse allí. No se creó Job, RBAC dependiente
   ni schedule. Crear un entorno ACA estándar adicional u otro ejecutor es una
   decisión de coste/arquitectura pendiente de autorización explícita.
+
+## Validación posterior en entorno estándar (19 de diciembre de 2026)
+
+La alternativa autorizada fue un entorno ACA estándar independiente,
+`fdmlop-aca-monitoring-env`. El Job `fdmlop-monitoring-job` se promovió por
+digest atestado, permanece `Manual` y conserva `0.5` vCPU y `1Gi`; no modifica
+la API ni activa un calendario. La ejecución
+`fdmlop-monitoring-job-84yax42` terminó correctamente en 59 s: su identidad
+subió dos artefactos de baseline de forma idempotente y, ante cero mensajes,
+emitió `insufficient_data` sin ejecutar Evidently.
+
+Esto prueba el arranque, RBAC del Job y el caso seguro de cola vacía. No prueba
+Queue→Blob ni idempotencia de eventos, porque no existían mensajes. Es una
+restricción deliberada: la identidad humana no tiene acceso de datos y no se
+usaron claves, SAS ni roles adicionales. El próximo gate exige una fuente de
+evento autorizada y minimizada (preferentemente la captura de `/monitor` de la
+API mediante un CD separado), seguida de una ejecución Manual antes de evaluar
+programación.

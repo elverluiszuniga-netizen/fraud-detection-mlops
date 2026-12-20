@@ -104,3 +104,12 @@ por Fase 4. La evidencia remota está en la ejecución verde
 | R08 | Cumplido | CD manual independiente [50563006527](https://github.com/elverluiszuniga-netizen/fraud-detection-mlops/actions/runs/50563006527) promovió el digest API atestado, conservó el champion y validó `/predict`, `/health`, `/ready`, `/metrics` y `/monitor`. |
 | R09 | Parcial | La API captura eventos minimizados hacia Queue con una identidad asignada por usuario de mínimo privilegio. Prometheus/Grafana permanecen locales; no se afirma alojamiento continuo. |
 | R10 | Parcial con tramo durable real | El Job Manual `fdmlop-monitoring-job-2ly7lh2` persistió 33/33 eventos Queue→Blob y produjo un reporte de muestra insuficiente. Faltan ventana >=1,000, drift controlado, duplicados, mensajes inválidos y recuperación real. |
+
+## Addendum: corrected windows and isolated test plan — 20 December 2026
+
+| Requisito | Estado | Evidencia verificada y límite |
+| --- | --- | --- |
+| R09 | Parcial | Captura durable y métricas de plataforma están activas. Prometheus/Grafana permanentes no están aprovisionados; se mantiene la evidencia local y no se declara observabilidad 24/7. |
+| R10 | Parcial con Evidently Azure | Una ejecución Manual de 74 s procesó los 1,000 eventos ya persistidos y completó Evidently. La corrección local `monitoring-window-policy/v1` fija ventanas UTC de siete días y manifiestos reproducibles; aún no se publicó ni desplegó. Drift/fallos sintéticos quedan bloqueados hasta crear el plano aislado autorizado conceptualmente. |
+| R06 | Cumplido para artefacto; pendiente para cambio local | La promoción Build once, deploy many del Job pasó en CI `50578591715`. Los cambios actuales son locales, no publicados, sin imagen nueva ni modificación de excepciones. |
+| R08 | Se conserva | API, champion, contrato y Job operativo no fueron cambiados por el diseño de aislamiento ni por la corrección local de ventanas. |

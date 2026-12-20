@@ -3,10 +3,12 @@
 import json
 import os
 import uuid
+from datetime import UTC, datetime
 from pathlib import Path
 
 from monitoring.report import evaluate_window
 from monitoring.storage import AzureMonitoringStorage
+from monitoring.window import RollingWindowPolicy
 
 
 def main() -> None:
@@ -32,8 +34,25 @@ def main() -> None:
         )
     )
     baseline_evidence = storage.publish_baseline_evidence(baseline_path)
-    events = storage.recent_events(maximum_events=10000)
-    report = evaluate_window(events, baseline_path, execution_id)
+    evaluation_end = datetime.now(UTC)
+    cutover_value = os.environ.get("MONITORING_OPERATIONAL_CUTOVER_UTC")
+    cutover = (
+        datetime.fromisoformat(cutover_value.replace("Z", "+00:00"))
+        if cutover_value
+        else None
+    )
+    policy = RollingWindowPolicy(operational_cutover_utc=cutover)
+    selection = storage.recent_events(
+        maximum_events=10000,
+        evaluation_end=evaluation_end,
+        policy=policy,
+    )
+    report = evaluate_window(
+        selection.events,
+        baseline_path,
+        execution_id,
+        window_metadata=selection.metadata,
+    )
     report["processing"] = counts
     report["baseline_evidence"] = baseline_evidence
     storage.write_report(execution_id, report)

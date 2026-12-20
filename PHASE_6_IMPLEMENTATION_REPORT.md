@@ -171,3 +171,108 @@ window correctly reported `insufficient_data` and Evidently `pending`; it is
 not evidence of a 1,000-observation drift decision, duplicate recovery, or
 malformed-message quarantine. The Job remains Manual and unchanged at 0.5 vCPU
 and 1 GiB. Cost Management had not yet populated priced usage.
+
+## Addendum: Evidently and build-once promotion (20 December 2026)
+
+The 1,000-event baseline-derived window was persisted in Azure. Its first Job
+run returned `normal` for the calibrated policy but Evidently rejected
+partially-present lineage fields. `fraud-monitoring-features/v1` now requires
+numeric input/score columns, binary categorical indicators, and closed lists
+of excluded metadata and historical labels. Missing, unapproved, nonnumeric,
+or nonbinary fields fail closed. The Manual execution
+`fdmlop-monitoring-job-j8wlft4` then completed in 74 seconds with
+`evidently_state=completed`, reusing persisted events with zero Queue reads.
+
+The first Job CD also exposed that CI validated but did not publish the Job.
+The permanent Build once, deploy many correction exports the approved image
+from `validate`; `publish_monitoring` loads, publishes, rescans and attests
+that exact artifact without rebuilding. [Run 50578591715](https://github.com/elverluiszuniga-netizen/fraud-detection-mlops/actions/runs/50578591715)
+passed. Its promoted digest is
+`sha256:6dba381f86b1d9edf7e6de6d41831e261bc7ee2b392d7dcc0a06746bdebbd480`.
+The already-valid Azure Job was not redeployed for this pipeline-only change.
+
+Local deterministic tests cover pages through 1,000, duplicate blobs, safe
+quarantine, persistence-before-delete and interrupted-batch recovery. Azure
+has real 33-event paging and 1,000-event persistence evidence, but lacks an
+isolated test-scenario partition: the Job aggregates all persisted events.
+Running synthetic drift/fault scenarios now would contaminate the operational
+window. A versioned scenario field or approved isolated retention path requires
+an explicit design decision.
+
+## Addendum: isolated test design and corrected statistical windows (20 December 2026)
+
+The approved design reuses the existing Storage account and ACA Consumption
+environment, but creates a separate manual test plane only after explicit
+infrastructure approval. `infra/azure/monitoring_test_isolation.bicep` builds
+and lints cleanly. Its read-only `what-if` lists ten creations and one deliberate
+update: UAMI `fdmlop-monitoring-test`, Queue `monitoring-test-events`, Blob
+containers `monitoring-test-events` and `monitoring-test-reports`, Manual Job
+`fdmlop-monitoring-test-job`, and five resource-scoped RBAC assignments. It
+ignores the API, operational Job, both ACA environments, operational identities
+and all existing Storage data.
+
+Storage lifecycle is a singleton policy, so the module carries forward the two
+operational rules (`monitoring-events/events/`: 30 days;
+`monitoring-reports/`: 180 days). Its only additions are 7 days for
+`monitoring-test-events/events/` and 30 days for `monitoring-test-reports/`.
+The test identity is Queue processor on the test Queue and Blob contributor on
+the two test containers only. The OIDC principal is Job Contributor on the test
+Job and Storage Queue Data Contributor on the test Queue only; Azure has no
+narrower built-in Queue sender role. It receives no operational Queue, Blob,
+secret or Storage-account scope.
+
+The local `recent_events()` defect is corrected with
+`monitoring-window-policy/v1`: a UTC seven-day `[start, end)` observed-time
+interval, no widening to meet the 1,000-row minimum, daily Blob-prefix reads,
+deterministic `(observed_at_utc, event_id)` ordering and a SHA-256 identity of
+the selected immutable events. Late arrivals are included only if their event
+timestamp is in bounds. Future, malformed, out-of-window and duplicate events
+are excluded with counters. Retention and analytical selection are independent.
+Report metadata records bounds, count, contract, baseline, policy and identity.
+
+`MONITORING_OPERATIONAL_CUTOVER_UTC` is now an optional, timezone-aware
+parameter of the same policy. When it is eventually set, the effective start
+is `max(now - seven days, cutover)`; a future cutover safely yields an empty
+`insufficient_data` window. The default is unset, so no operational event has
+been excluded. The manifest records the configured cutover and the eligibility
+criterion. A definitive value must be selected only after the isolated tests
+finish; it necessarily excludes any genuine traffic before that UTC instant as
+well as the historical synthetic events.
+
+Focused validation passed **35 tests** and Ruff passed. The tests cover
+inclusive/exclusive bounds, late events, invalid/future timestamps,
+deterministic ordering, duplicates, 999/1,000 sample boundaries, reproducible
+data identity and container isolation. No image was rebuilt, object published,
+or Azure resource created or changed.
+
+### Historical synthetic events and activation gate
+
+The prior 33 and 1,000 synthetic operational events cannot be identified
+*unambiguously* from Blob payloads: `monitoring-event/v1` has no scenario ID
+and immutable names contain only date/event ID. Job/API log timestamps permit
+documented correlation but not safe deletion, move or reclassification. They
+remain intact. Before automatic scheduling, either wait for a clean documented
+seven-day observed-time boundary or authorize an evidenced, one-time exclusion
+registry outside the production event contract. The isolated test plane is the
+preferred path for every future synthetic drift and fault scenario.
+
+### Pending automation, observability and cost decision
+
+After isolated scenarios pass, the proposed schedule is daily at 02:00 UTC,
+one active execution, 900-second timeout and retry limit two. A preflight must
+refuse concurrent work. Failed runs, `insufficient_data` and report failures
+are distinct states and must be persisted and alerted. ACA Consumption charges
+only active Job execution. A conservative validation-only envelope of one
+15-minute 0.5-vCPU/1-GiB Job per day is 13,500 vCPU-seconds and 27,000
+GiB-seconds/month before retries; 1,000 2-KiB synthetic events/day retained
+seven days are about 14 MiB before report overhead. These are usage estimates,
+not a promise of zero billing: they must be compared with the active
+Consumption grant and Brazil South meter in Cost Management after billing
+latency. Metric/log retention, not the short-lived test Blobs, is the main cost
+uncertainty. Azure
+Managed Prometheus + Managed Grafana offers Entra integration but introduces
+managed workspaces and unverified Student-credit costs. Self-hosting requires
+durable storage and loses reliable scale-to-zero; a third-party free tier adds
+an external trust boundary and credentials. No option is treated as zero cost.
+Keep local Compose plus Azure platform metrics until a measured cost/retention
+decision authorizes a new resource.

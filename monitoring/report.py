@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime
+from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
@@ -36,21 +37,33 @@ def event_frame(events: list[dict[str, Any]]) -> pd.DataFrame:
 
 
 def evaluate_window(
-    events: list[dict[str, Any]], baseline_path: Path, execution_id: str
+    events: list[dict[str, Any]],
+    baseline_path: Path,
+    execution_id: str,
+    window_metadata: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Evaluate a persisted event window without claiming production performance."""
     current = event_frame(events)
     reference = pd.read_parquet(baseline_path)
     decision = evaluate_drift(reference, current)
+    window = dict(
+        window_metadata
+        or {
+            "kind": "rolling_persisted_events",
+            "observations": len(current),
+            "minimum_observations": 1000,
+        }
+    )
+    window["feature_contract_version"] = MONITORING_FEATURE_CONTRACT_VERSION
+    window["baseline"] = {
+        "artifact_sha256": sha256(baseline_path.read_bytes()).hexdigest(),
+        "manifest_path": str(baseline_path.with_name("manifest.json")),
+    }
     result: dict[str, Any] = {
         "schema_version": "monitoring-report/v1",
         "created_at_utc": datetime.now(UTC).isoformat(),
         "execution_id": execution_id,
-        "window": {
-            "kind": "rolling_persisted_events",
-            "observations": len(current),
-            "minimum_observations": 1000,
-        },
+        "window": window,
         "feature_contract_version": MONITORING_FEATURE_CONTRACT_VERSION,
         "decision": decision,
         "prediction_summary": {},

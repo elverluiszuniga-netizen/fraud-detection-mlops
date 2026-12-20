@@ -33,3 +33,27 @@ az deployment group what-if --resource-group '<approved-resource-group>' --templ
 
 No ejecutar `az deployment group create` sin estimación de coste revisada,
 confirmación de región/cuota y autorización explícita.
+
+## Isolated monitoring validation (not provisioned)
+
+`monitoring_test_isolation.bicep` is a proposal for synthetic drift and
+resilience tests. It uses the existing Storage account and standard ACA
+environment, but would create a separate Queue, events/reports containers,
+identity and Manual Job. It also updates the single Storage lifecycle policy
+with the existing operational 30/180-day rules plus test-only 7/30-day rules.
+
+Validate and preview only:
+
+```powershell
+az bicep build --file infra/azure/monitoring_test_isolation.bicep
+az bicep lint --file infra/azure/monitoring_test_isolation.bicep
+az deployment group what-if --resource-group '<approved-resource-group>' `
+  --template-file infra/azure/monitoring_test_isolation.bicep `
+  --parameters storageAccountName='<existing-storage>' `
+  managedEnvironmentId='<existing-standard-aca-environment-id>' `
+  jobImage='ghcr.io/<owner>/fraud-detection-mlops-monitoring@sha256:<approved>' `
+  deploymentPrincipalId='<oidc-principal-id>'
+```
+
+Do not create this proposal until its inventory, role scopes, cost estimate and
+the `what-if` have been reviewed and an explicit authorization is given.

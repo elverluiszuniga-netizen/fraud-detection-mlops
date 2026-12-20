@@ -1,7 +1,7 @@
 """Durability semantics for the Queue-to-Blob monitoring consumer."""
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -12,6 +12,7 @@ from monitoring.storage import (
     MESSAGE_VISIBILITY_TIMEOUT_SECONDS,
     AzureMonitoringStorage,
 )
+from monitoring.window import RollingWindowPolicy
 
 
 class FakeQueue:
@@ -60,6 +61,16 @@ class FakeContainer:
             raise ResourceExistsError(message="duplicate")
         self.blobs[name] = data
 
+    def list_blobs(self, *, name_starts_with: str) -> list[SimpleNamespace]:
+        return [
+            SimpleNamespace(name=name)
+            for name in self.blobs
+            if name.startswith(name_starts_with)
+        ]
+
+    def download_blob(self, name: str) -> SimpleNamespace:
+        return SimpleNamespace(readall=lambda: self.blobs[name])
+
 
 class FailAfterFirstEventContainer(FakeContainer):
     """Fail a later event upload to model an interrupted Storage operation."""
@@ -95,6 +106,27 @@ def approved_event(event_id: str = "event-1") -> dict[str, object]:
         "is_fraud": False,
         "threshold": 0.5,
     }
+
+
+def window_storage(events: list[dict[str, object]]) -> AzureMonitoringStorage:
+    """Build an immutable event store without Azure credentials for window tests."""
+    storage = object.__new__(AzureMonitoringStorage)
+    storage.events = FakeContainer()
+    storage.reports = FakeContainer()
+    for event in events:
+        observed_at = datetime.fromisoformat(str(event["observed_at_utc"]))
+        storage.events.blobs[
+            "events/year="
+            f"{observed_at.year:04d}/month={observed_at.month:02d}/"
+            f"day={observed_at.day:02d}/{event['event_id']}.json"
+        ] = json.dumps(event)
+    return storage
+
+
+def observed_event(event_id: str, observed_at: datetime) -> dict[str, object]:
+    event = approved_event(event_id)
+    event["observed_at_utc"] = observed_at.isoformat()
+    return event
 
 
 def storage_with(
@@ -274,3 +306,122 @@ def test_job_identity_publishes_baseline_evidence_idempotently(tmp_path: Path) -
         "baselines/fraud-v1/baseline.parquet",
         "baselines/fraud-v1/manifest.json",
     }
+
+
+def test_report_writes_a_reproducible_analysis_manifest() -> None:
+    storage = storage_with(json.dumps(approved_event()))
+    report = {
+        "feature_contract_version": "fraud-monitoring-features/v1",
+        "window": {"data_identity_sha256": "a" * 64},
+    }
+
+    storage.write_report("execution-1", report)
+
+    manifest = json.loads(storage.reports.blobs["manifests/analysis/execution-1.json"])
+    assert manifest["schema_version"] == "monitoring-analysis-manifest/v1"
+    assert manifest["window"] == report["window"]
+
+
+def test_recent_events_uses_utc_half_open_bounds_and_stable_order() -> None:
+    end = datetime(2026, 12, 21, tzinfo=UTC)
+    start = datetime(2026, 12, 14, tzinfo=UTC)
+    storage = window_storage(
+        [
+            observed_event("later", start.replace(hour=1)),
+            observed_event("first-b", start),
+            observed_event("first-a", start),
+            observed_event("before", start - timedelta(microseconds=1)),
+            # This late-arriving record is selected by event time, not Blob arrival time.
+            observed_event("late-arrival", end - timedelta(seconds=1)),
+        ]
+    )
+
+    selected = storage.recent_events(10000, evaluation_end=end)
+
+    assert [event["event_id"] for event in selected.events] == ["first-a", "first-b", "later", "late-arrival"]
+    assert selected.metadata["start_inclusive_utc"] == start.isoformat()
+    assert selected.metadata["end_exclusive_utc"] == end.isoformat()
+    assert selected.metadata["rejected"]["outside_window"] == 0
+
+
+def test_recent_events_excludes_invalid_future_duplicate_and_reproduces_selection() -> None:
+    end = datetime(2026, 12, 21, 12, tzinfo=UTC)
+    current = end - timedelta(days=1)
+    storage = window_storage([observed_event("first", current)])
+    duplicate = observed_event("first", current)
+    storage.events.blobs["events/year=2026/month=12/day=20/duplicate.json"] = json.dumps(duplicate)
+    invalid = observed_event("invalid", current)
+    invalid["observed_at_utc"] = "not-a-timestamp"
+    storage.events.blobs["events/year=2026/month=12/day=20/invalid.json"] = json.dumps(invalid)
+    future = observed_event("future", end + timedelta(hours=1))
+    storage.events.blobs["events/year=2026/month=12/day=20/future.json"] = json.dumps(future)
+
+    first = storage.recent_events(10000, evaluation_end=end)
+    second = storage.recent_events(10000, evaluation_end=end)
+
+    assert [event["event_id"] for event in first.events] == ["first"]
+    assert first.metadata["rejected"] == {
+        "invalid_observed_at": 1,
+        "future_timestamp": 1,
+        "outside_window": 0,
+        "duplicate_event_id": 1,
+    }
+    assert first.metadata["data_identity_sha256"] == second.metadata["data_identity_sha256"]
+
+
+@pytest.mark.parametrize(("rows", "expected_state"), [(999, "insufficient"), (1000, "sufficient")])
+def test_recent_events_records_the_minimum_sample_boundary(rows: int, expected_state: str) -> None:
+    end = datetime(2026, 12, 21, tzinfo=UTC)
+    observed_at = end - timedelta(hours=1)
+    storage = window_storage(
+        [observed_event(f"event-{index:04d}", observed_at) for index in range(rows)]
+    )
+
+    selected = storage.recent_events(10000, evaluation_end=end)
+
+    assert selected.metadata["observations"] == rows
+    assert ("sufficient" if rows >= selected.metadata["minimum_observations"] else "insufficient") == expected_state
+
+
+def test_recent_events_keeps_test_and_operational_containers_isolated() -> None:
+    end = datetime(2026, 12, 21, tzinfo=UTC)
+    operating = window_storage([observed_event("operating", end - timedelta(days=1))])
+    isolated = window_storage([observed_event("synthetic", end - timedelta(days=1))])
+
+    assert [event["event_id"] for event in operating.recent_events(10, evaluation_end=end).events] == ["operating"]
+    assert [event["event_id"] for event in isolated.recent_events(10, evaluation_end=end).events] == ["synthetic"]
+
+
+def test_recent_events_honors_an_explicit_operational_cutover() -> None:
+    end = datetime(2026, 12, 21, tzinfo=UTC)
+    cutover = end - timedelta(days=2)
+    storage = window_storage(
+        [
+            observed_event("historical", end - timedelta(days=3)),
+            observed_event("eligible", end - timedelta(days=1)),
+        ]
+    )
+
+    selected = storage.recent_events(
+        10,
+        evaluation_end=end,
+        policy=RollingWindowPolicy(operational_cutover_utc=cutover),
+    )
+
+    assert [event["event_id"] for event in selected.events] == ["eligible"]
+    assert selected.metadata["operational_cutover_utc"] == cutover.isoformat()
+    assert "observed_at_utc" in selected.metadata["eligibility_criteria"]
+
+
+def test_future_operational_cutover_produces_a_safe_empty_window() -> None:
+    end = datetime(2026, 12, 21, tzinfo=UTC)
+    storage = window_storage([observed_event("historical", end - timedelta(days=1))])
+
+    selected = storage.recent_events(
+        10,
+        evaluation_end=end,
+        policy=RollingWindowPolicy(operational_cutover_utc=end + timedelta(days=1)),
+    )
+
+    assert selected.events == []
+    assert selected.metadata["observations"] == 0

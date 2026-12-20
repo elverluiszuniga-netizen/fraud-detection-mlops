@@ -91,3 +91,33 @@ quedó en `insufficient_data`/Evidently `pending`, el resultado correcto para
 una ventana menor de 1,000. Siguen pendientes las pruebas reales de duplicado,
 cuarentena, recuperación y drift con una ventana suficiente; el Job continúa
 Manual y no se habilita programación con esta evidencia parcial.
+
+## Ventanas estadísticas e aislamiento de pruebas (20 de diciembre de 2026)
+
+Se corrigió localmente un defecto de `recent_events()`: enumeraba todo el
+histórico y no fijaba una ventana analítica reproducible. La política reusable
+`monitoring-window-policy/v1` establece siete días UTC, inicio inclusivo, fin
+exclusivo, orden `(observed_at_utc, event_id)`, mínimo de 1,000 observaciones y
+baseline congelado de 25,000 filas. No amplía una ventana para alcanzar el
+mínimo. Un evento tardío sólo participa si su `observed_at_utc` queda en el
+intervalo; timestamp futuro, inválido, fuera de rango o `event_id` duplicado
+se excluye y queda contado en el manifiesto. La retención física de Blob no
+modifica esta selección lógica.
+
+El corte operativo opcional `MONITORING_OPERATIONAL_CUTOVER_UTC` se aplica como
+un segundo límite inferior: el inicio efectivo es el máximo entre el horizonte
+de siete días y el corte UTC. No existe un valor activo ni se excluyó ningún
+evento con este cambio. Si el corte queda en el futuro, la salida segura es
+`insufficient_data`; no se amplía la ventana. El manifiesto conservará corte,
+criterio de elegibilidad e identidad de los datos. La futura fecha debe elegirse
+después de concluir las pruebas aisladas y excluirá también tráfico genuino
+anterior a ella.
+
+Las pruebas sintéticas futuras no se mezclarán con el plano operativo. La
+propuesta declarativa, aún sin aprovisionar, usa una Queue y dos contenedores
+de Blob exclusivos, una UAMI exclusiva y un Job Manual exclusivo dentro del
+ACA estándar existente. La política de ciclo de vida conserva sin cambios los
+30/180 días operativos y añade 7/30 días sólo para los prefijos de prueba. El
+OIDC CI queda limitado al Job de prueba y a la Queue de prueba; no adquiere
+lectura/escritura de Blob operativo ni permisos de la API. El `what-if` es el
+gate previo a toda creación.

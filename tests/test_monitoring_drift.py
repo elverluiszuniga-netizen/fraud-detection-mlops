@@ -157,6 +157,7 @@ def test_monitoring_contract_accepts_aligned_features_and_excludes_lineage() -> 
         ("events", "amount", None, "missing required"),
         ("baseline", "unapproved", 1.0, "unapproved"),
         ("events", "amount", "bad", "nonnumeric"),
+        ("events", "type_PAYMENT", 2, "nonbinary"),
     ],
 )
 def test_monitoring_contract_rejects_schema_drift(target, column, value, error) -> None:

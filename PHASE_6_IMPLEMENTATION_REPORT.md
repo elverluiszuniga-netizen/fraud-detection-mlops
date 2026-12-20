@@ -143,3 +143,31 @@ La Fase 6 sigue abierta. Pendientes: actualizar la API por un CD independiente
 sin extender esta excepción, desplegar `/monitor` y la captura minimizada,
 autorizar un productor de prueba, probar Queue→Blob/Evidently con eventos
 reales, y decidir el alojamiento permanente de Prometheus/Grafana.
+
+## Addendum: API capture and first durable end-to-end execution (20 December 2026)
+
+The API CD is now independent from the Monitoring Job. The least-privilege
+OIDC principal received `Container Apps Operator` only on `fdmlop-aca-env` and
+`Managed Identity Operator` only on the existing
+`fdmlop-monitoring-producer` identity. No Storage, secret, resource-group, or
+subscription-wide permissions were granted. Azure CLI's first-identity path
+failed before assigning a null identity; the CD now uses the documented ARM
+`UserAssigned` identity shape and does not create a system identity.
+
+[Run 50563006527](https://github.com/elverluiszuniga-netizen/fraud-detection-mlops/actions/runs/50563006527)
+completed successfully with the previously attested API source
+`f9766b9eee5eb2e44ac7773f153d011f09f86d38` and OCI index
+`sha256:b90253eb129a6522501cc5548fad6ad9596673ac24a2dc42fa7780a8afec6ad0`.
+It verified provenance, readiness, prediction parity, protected metrics, the
+assigned producer identity, and `/monitor`. The deployed API remains 0–1
+replicas and has only the minimized Queue capture enabled.
+
+A controlled synthetic test submitted 33 requests, then ran the existing
+manual Job `fdmlop-monitoring-job-2ly7lh2`. Its real Azure log reported
+`received=33`, `persisted=33`, `duplicates=0`, and `invalid=0`; baseline
+evidence was idempotent. This validates bounded pagination across the 32-message
+boundary and Queue-to-Blob persistence before deletion. The resulting 33-event
+window correctly reported `insufficient_data` and Evidently `pending`; it is
+not evidence of a 1,000-observation drift decision, duplicate recovery, or
+malformed-message quarantine. The Job remains Manual and unchanged at 0.5 vCPU
+and 1 GiB. Cost Management had not yet populated priced usage.

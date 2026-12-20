@@ -96,3 +96,11 @@ por Fase 4. La evidencia remota está en la ejecución verde
 | R10 | Parcial | Baseline, Job aislado y Evidently 0.7.23 validados en Linux. El Job en ACA estándar ejecutó correctamente el 19-dic (`84yax42`), cargó el baseline y aplicó `insufficient_data` para una cola vacía. Falta reporte Evidently sobre ventana con eventos reales, Queue→Blob y drift de producción. |
 | R06 | Cumplido para el Job | CI `50491682988` reconstruyó, reescaneó, generó SBOM/VEX y atestó el digest del Job; CD manual OIDC `50492826961` actualizó sólo ese componente. API y Job tienen workflows independientes. |
 | R08 | Se conserva | La API Fase 5 continúa saludable, con digest inmutable y escala 0–1; la fundación de monitoreo no la modificó. |
+
+## Addendum: durable capture in Azure — 20 December 2026
+
+| Requisito | Estado | Evidencia verificada y límite |
+| --- | --- | --- |
+| R08 | Cumplido | CD manual independiente [50563006527](https://github.com/elverluiszuniga-netizen/fraud-detection-mlops/actions/runs/50563006527) promovió el digest API atestado, conservó el champion y validó `/predict`, `/health`, `/ready`, `/metrics` y `/monitor`. |
+| R09 | Parcial | La API captura eventos minimizados hacia Queue con una identidad asignada por usuario de mínimo privilegio. Prometheus/Grafana permanecen locales; no se afirma alojamiento continuo. |
+| R10 | Parcial con tramo durable real | El Job Manual `fdmlop-monitoring-job-2ly7lh2` persistió 33/33 eventos Queue→Blob y produjo un reporte de muestra insuficiente. Faltan ventana >=1,000, drift controlado, duplicados, mensajes inválidos y recuperación real. |

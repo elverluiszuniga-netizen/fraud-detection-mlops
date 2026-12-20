@@ -72,3 +72,22 @@ usaron claves, SAS ni roles adicionales. El próximo gate exige una fuente de
 evento autorizada y minimizada (preferentemente la captura de `/monitor` de la
 API mediante un CD separado), seguida de una ejecución Manual antes de evaluar
 programación.
+
+## Validación API → Queue → Blob (20 de diciembre de 2026)
+
+La API se actualizó por CD independiente con el digest OCI atestado
+`sha256:b90253eb129a6522501cc5548fad6ad9596673ac24a2dc42fa7780a8afec6ad0`.
+El principal OIDC recibió sólo `Container Apps Operator` en el entorno de la
+API y `Managed Identity Operator` en la identidad productora; no obtuvo acceso
+a Storage, secretos, Resource Group ni suscripción. El primer adjunto de UAMI
+reveló un fallo de Azure CLI ante `identity: null`, por lo que el workflow usa
+el contrato ARM documentado `UserAssigned` sin crear identidad de sistema.
+
+Una ejecución Manual real consumió 33 eventos sintéticos después de 33
+predicciones de prueba y confirmó `received=33`, `persisted=33`, `duplicates=0`
+y `invalid=0`. Esto cubre la paginación sobre el límite de 32 y confirma que
+el productor y consumidor usan sólo identidades administradas. El reporte
+quedó en `insufficient_data`/Evidently `pending`, el resultado correcto para
+una ventana menor de 1,000. Siguen pendientes las pruebas reales de duplicado,
+cuarentena, recuperación y drift con una ventana suficiente; el Job continúa
+Manual y no se habilita programación con esta evidencia parcial.

@@ -78,7 +78,13 @@ def evaluate_window(
         from evidently import Report
         from evidently.presets import DataDriftPreset
 
-        snapshot = Report([DataDriftPreset()]).run(current, reference)
+        # Monitoring events include technical lineage fields while the frozen
+        # baseline also carries a historical label. Evidently must compare only
+        # the feature intersection; a partially present column is rejected.
+        report_columns = [column for column in reference if column in current]
+        snapshot = Report([DataDriftPreset()]).run(
+            current.loc[:, report_columns], reference.loc[:, report_columns]
+        )
         result["evidently"] = {
             "state": "completed",
             "version": "0.7.23",

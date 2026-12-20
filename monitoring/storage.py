@@ -129,13 +129,16 @@ class AzureMonitoringStorage:
         }
         candidates: list[tuple[datetime, str, str, dict[str, Any]]] = []
         for prefix in self._window_prefixes(start, end):
-            blobs = sorted(self.events.list_blobs(name_starts_with=prefix), key=lambda blob: blob.name)
+            blobs = sorted(
+                self.events.list_blobs(name_starts_with=prefix),
+                key=lambda blob: blob.name,
+            )
             for blob in blobs:
                 try:
                     raw = self.events.download_blob(blob.name).readall()
                     event = validate_monitoring_event(json.loads(raw))
                     observed_at = parse_utc_timestamp(event["observed_at_utc"])
-                except (TypeError, ValueError, json.JSONDecodeError):
+                except TypeError, ValueError, json.JSONDecodeError:
                     rejected["invalid_observed_at"] += 1
                     continue
                 if observed_at >= end:
@@ -161,7 +164,9 @@ class AzureMonitoringStorage:
             for event in events
         ]
         data_identity = sha256(
-            json.dumps(identity_rows, separators=(",", ":"), sort_keys=True).encode("utf-8")
+            json.dumps(identity_rows, separators=(",", ":"), sort_keys=True).encode(
+                "utf-8"
+            )
         ).hexdigest()
         return WindowSelection(
             events=events,

@@ -338,23 +338,36 @@ def test_recent_events_uses_utc_half_open_bounds_and_stable_order() -> None:
 
     selected = storage.recent_events(10000, evaluation_end=end)
 
-    assert [event["event_id"] for event in selected.events] == ["first-a", "first-b", "later", "late-arrival"]
+    assert [event["event_id"] for event in selected.events] == [
+        "first-a",
+        "first-b",
+        "later",
+        "late-arrival",
+    ]
     assert selected.metadata["start_inclusive_utc"] == start.isoformat()
     assert selected.metadata["end_exclusive_utc"] == end.isoformat()
     assert selected.metadata["rejected"]["outside_window"] == 0
 
 
-def test_recent_events_excludes_invalid_future_duplicate_and_reproduces_selection() -> None:
+def test_recent_events_excludes_invalid_future_duplicate_and_reproduces_selection() -> (
+    None
+):
     end = datetime(2026, 12, 21, 12, tzinfo=UTC)
     current = end - timedelta(days=1)
     storage = window_storage([observed_event("first", current)])
     duplicate = observed_event("first", current)
-    storage.events.blobs["events/year=2026/month=12/day=20/duplicate.json"] = json.dumps(duplicate)
+    storage.events.blobs["events/year=2026/month=12/day=20/duplicate.json"] = (
+        json.dumps(duplicate)
+    )
     invalid = observed_event("invalid", current)
     invalid["observed_at_utc"] = "not-a-timestamp"
-    storage.events.blobs["events/year=2026/month=12/day=20/invalid.json"] = json.dumps(invalid)
+    storage.events.blobs["events/year=2026/month=12/day=20/invalid.json"] = json.dumps(
+        invalid
+    )
     future = observed_event("future", end + timedelta(hours=1))
-    storage.events.blobs["events/year=2026/month=12/day=20/future.json"] = json.dumps(future)
+    storage.events.blobs["events/year=2026/month=12/day=20/future.json"] = json.dumps(
+        future
+    )
 
     first = storage.recent_events(10000, evaluation_end=end)
     second = storage.recent_events(10000, evaluation_end=end)
@@ -366,11 +379,18 @@ def test_recent_events_excludes_invalid_future_duplicate_and_reproduces_selectio
         "outside_window": 0,
         "duplicate_event_id": 1,
     }
-    assert first.metadata["data_identity_sha256"] == second.metadata["data_identity_sha256"]
+    assert (
+        first.metadata["data_identity_sha256"]
+        == second.metadata["data_identity_sha256"]
+    )
 
 
-@pytest.mark.parametrize(("rows", "expected_state"), [(999, "insufficient"), (1000, "sufficient")])
-def test_recent_events_records_the_minimum_sample_boundary(rows: int, expected_state: str) -> None:
+@pytest.mark.parametrize(
+    ("rows", "expected_state"), [(999, "insufficient"), (1000, "sufficient")]
+)
+def test_recent_events_records_the_minimum_sample_boundary(
+    rows: int, expected_state: str
+) -> None:
     end = datetime(2026, 12, 21, tzinfo=UTC)
     observed_at = end - timedelta(hours=1)
     storage = window_storage(
@@ -380,7 +400,11 @@ def test_recent_events_records_the_minimum_sample_boundary(rows: int, expected_s
     selected = storage.recent_events(10000, evaluation_end=end)
 
     assert selected.metadata["observations"] == rows
-    assert ("sufficient" if rows >= selected.metadata["minimum_observations"] else "insufficient") == expected_state
+    assert (
+        "sufficient"
+        if rows >= selected.metadata["minimum_observations"]
+        else "insufficient"
+    ) == expected_state
 
 
 def test_recent_events_keeps_test_and_operational_containers_isolated() -> None:
@@ -388,8 +412,14 @@ def test_recent_events_keeps_test_and_operational_containers_isolated() -> None:
     operating = window_storage([observed_event("operating", end - timedelta(days=1))])
     isolated = window_storage([observed_event("synthetic", end - timedelta(days=1))])
 
-    assert [event["event_id"] for event in operating.recent_events(10, evaluation_end=end).events] == ["operating"]
-    assert [event["event_id"] for event in isolated.recent_events(10, evaluation_end=end).events] == ["synthetic"]
+    assert [
+        event["event_id"]
+        for event in operating.recent_events(10, evaluation_end=end).events
+    ] == ["operating"]
+    assert [
+        event["event_id"]
+        for event in isolated.recent_events(10, evaluation_end=end).events
+    ] == ["synthetic"]
 
 
 def test_recent_events_honors_an_explicit_operational_cutover() -> None:

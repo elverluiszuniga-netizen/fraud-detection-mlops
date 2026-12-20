@@ -72,7 +72,9 @@ def test_event_window_without_enough_rows_is_explicitly_insufficient(tmp_path) -
     assert "type_TRANSFER" in event_frame([event]).columns
     result = evaluate_window([event], tmp_path / "baseline.parquet", "test")
     assert result["decision"]["state"] == "insufficient_data"
-    assert result["window"]["feature_contract_version"] == "fraud-monitoring-features/v1"
+    assert (
+        result["window"]["feature_contract_version"] == "fraud-monitoring-features/v1"
+    )
     assert result["window"]["baseline"]["artifact_sha256"]
 
 

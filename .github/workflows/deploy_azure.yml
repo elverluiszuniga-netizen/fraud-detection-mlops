@@ -166,10 +166,21 @@ jobs:
           PRODUCER_CLIENT_ID: ${{ inputs.monitoring_producer_client_id }}
           QUEUE_URL: ${{ inputs.monitoring_queue_url }}
         run: |
-          az containerapp identity assign \
+          # The Container Apps CLI extension incorrectly reads a missing identity
+          # before assigning the first user-assigned identity. Use the documented
+          # ARM identity shape directly; this PATCH changes only the identity block
+          # and deliberately does not create a system-assigned identity.
+          app_id=$(az containerapp show \
             --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
             --name "${{ vars.AZURE_CONTAINER_APP }}" \
-            --user-assigned "$PRODUCER_ID" \
+            --query id --output tsv)
+          identity_payload=$(jq -cn --arg producer_id "$PRODUCER_ID" \
+            '{identity: {type: "UserAssigned", userAssignedIdentities: {($producer_id): {}}}}')
+          az rest \
+            --method patch \
+            --url "https://management.azure.com${app_id}?api-version=2025-01-01" \
+            --headers 'Content-Type=application/json' \
+            --body "$identity_payload" \
             --output none
           az containerapp update \
             --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \

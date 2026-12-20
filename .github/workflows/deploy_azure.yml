@@ -198,10 +198,10 @@ jobs:
             --name "${{ vars.AZURE_CONTAINER_APP }}" \
             --query 'properties.template.containers[0].image' --output tsv)
           test "$image" = "$IMAGE_REFERENCE"
-          identity=$(az containerapp identity show \
+          identity=$(az containerapp show \
             --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
             --name "${{ vars.AZURE_CONTAINER_APP }}" \
-            --query "userAssignedIdentities['$PRODUCER_ID'].clientId" --output tsv)
+            --output json | python -c 'import json, os, sys; identities = json.load(sys.stdin).get("identity", {}).get("userAssignedIdentities", {}); key = next((key for key in identities if key.lower() == os.environ["PRODUCER_ID"].lower()), ""); print(identities.get(key, {}).get("clientId", ""))')
           test "$identity" = "$PRODUCER_CLIENT_ID"
           fqdn=$(az containerapp show \
             --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \

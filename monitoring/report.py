@@ -13,6 +13,10 @@ from typing import Any
 
 import pandas as pd
 
+from monitoring.contract import (
+    MONITORING_FEATURE_CONTRACT_VERSION,
+    validate_report_frames,
+)
 from monitoring.drift import evaluate_drift
 
 
@@ -47,6 +51,7 @@ def evaluate_window(
             "observations": len(current),
             "minimum_observations": 1000,
         },
+        "feature_contract_version": MONITORING_FEATURE_CONTRACT_VERSION,
         "decision": decision,
         "prediction_summary": {},
         "performance": {
@@ -78,10 +83,7 @@ def evaluate_window(
         from evidently import Report
         from evidently.presets import DataDriftPreset
 
-        # Monitoring events include technical lineage fields while the frozen
-        # baseline also carries a historical label. Evidently must compare only
-        # the feature intersection; a partially present column is rejected.
-        report_columns = [column for column in reference if column in current]
+        report_columns = validate_report_frames(reference, current)
         snapshot = Report([DataDriftPreset()]).run(
             current.loc[:, report_columns], reference.loc[:, report_columns]
         )

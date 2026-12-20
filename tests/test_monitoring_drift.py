@@ -1,7 +1,9 @@
 """Controlled statistical scenarios; all data here is explicitly synthetic."""
 
 import pandas as pd
+import pytest
 
+from monitoring.contract import validate_report_frames
 from monitoring.drift import (
     CATEGORICAL_COLUMNS,
     NUMERIC_COLUMNS,
@@ -127,7 +129,7 @@ def test_evidently_report_is_generated_for_a_valid_window(tmp_path) -> None:
         }
         for index in range(1000)
     ]
-    baseline = event_frame(events)
+    baseline = event_frame(events).drop(columns="type")
     baseline.to_parquet(tmp_path / "baseline.parquet", index=False)
 
     result = evaluate_window(events, tmp_path / "baseline.parquet", "evidently-test")
@@ -135,3 +137,36 @@ def test_evidently_report_is_generated_for_a_valid_window(tmp_path) -> None:
     assert result["decision"]["state"] == "normal"
     assert result["evidently"]["state"] == "completed"
     assert result["evidently"]["snapshot"]
+
+
+def test_monitoring_contract_accepts_aligned_features_and_excludes_lineage() -> None:
+    frame = stable_frame()
+    baseline = frame.assign(step=1, is_fraud=False, historical_is_fraud=False)
+    events = frame.assign(type="PAYMENT", event_id="test", threshold=0.5)
+    assert validate_report_frames(baseline, events) == (
+        *NUMERIC_COLUMNS[:-1],
+        *CATEGORICAL_COLUMNS,
+        "fraud_probability",
+    )
+
+
+@pytest.mark.parametrize(
+    "target,column,value,error",
+    [
+        ("baseline", "amount", None, "missing required"),
+        ("events", "amount", None, "missing required"),
+        ("baseline", "unapproved", 1.0, "unapproved"),
+        ("events", "amount", "bad", "nonnumeric"),
+    ],
+)
+def test_monitoring_contract_rejects_schema_drift(target, column, value, error) -> None:
+    frame = stable_frame()
+    baseline = frame.assign(step=1, is_fraud=False, historical_is_fraud=False)
+    events = frame.assign(type="PAYMENT", event_id="test", threshold=0.5)
+    selected = baseline if target == "baseline" else events
+    if value is None:
+        selected.drop(columns=column, inplace=True)
+    else:
+        selected[column] = value
+    with pytest.raises(ValueError, match=error):
+        validate_report_frames(baseline, events)

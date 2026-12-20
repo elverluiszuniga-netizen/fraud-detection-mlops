@@ -135,7 +135,7 @@ jobs:
       # v4.6.2. Keep the full report even when a security decision blocks.
       - name: Preserve full Trivy report
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: trivy-runtime-${{ github.run_id }}
           path: |
@@ -181,7 +181,7 @@ jobs:
         run: docker image save fraud-detection-mlops-monitoring:ci --output monitoring-runtime.tar
 
       - name: Preserve validated Monitoring Job image for promotion
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: validated-monitoring-image-${{ github.run_id }}
           path: monitoring-runtime.tar
@@ -264,7 +264,7 @@ jobs:
 
       - name: Preserve published API security evidence
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: trivy-published-api-${{ github.run_id }}
           path: |
